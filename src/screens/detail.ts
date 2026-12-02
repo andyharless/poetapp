@@ -1,6 +1,7 @@
 import { deletePoem, getAttempts, getLineStats, getPoem, listFolders } from '../db';
 import { h, mount } from '../dom';
 import { lastRunMisses, recentlyMissed, streakText } from '../session';
+import { provenanceView } from './sources';
 
 export async function detailScreen(root: HTMLElement, id: string) {
   const poem = await getPoem(id);
@@ -71,6 +72,7 @@ export async function detailScreen(root: HTMLElement, id: string) {
     h('h2', { style: 'margin-top:24px' }, 'Lines (misses / tests)'),
     recent.size > 0 ? h('div', { class: 'muted legend' }, 'Marked lines were missed when last tried.') : null,
     ...lines,
+    poem.provenance ? provenanceView(poem.provenance) : null,
     h(
       'div',
       { style: 'margin-top:32px' },

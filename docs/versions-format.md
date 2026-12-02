@@ -11,8 +11,10 @@ Why: for memorization one wrong word matters, and printed texts of the same poem
 errors, revisions and modernized spelling. Texts come from cited sources, not from an AI's memory, and the
 owner makes the final choice.
 
-> Status: Rhapsode can't open versions files yet (that comes next; see
-> [ai-poem-management.md](ai-poem-management.md)). Until then, paste the chosen text into **Add poem**.
+To use a file, tap **Add poem** in Rhapsode and choose it under **Or open a versions file**. Rhapsode checks it
+(as below; a file with errors won't open), then shows the differences and adds the poem you choose. The poem
+keeps the file's sources and guidance, but not the other versions' texts, as its `provenance`
+([backup-format.md](backup-format.md)).
 
 ## Checking a file
 

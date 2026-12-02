@@ -1,5 +1,6 @@
 import { parseText, type ParsedText } from '../src/parse.ts';
-import { diffLines, FLAG_KINDS, type Hunk, type VersionsFile } from '../src/versions.ts';
+import { flagsForHunk } from '../src/compare.ts';
+import { diffLines, FLAG_KINDS, type Hunk, type VersionFlag, type VersionsFile } from '../src/versions.ts';
 import type { Issue } from './backup-check.ts';
 
 // Checks a versions file, typically one written by an AI gathering versions of a poem.
@@ -92,7 +93,7 @@ export function checkVersions(data: unknown): Issue[] {
   }
 
   // Flags
-  const flags: { version: string; line: number }[] = [];
+  const flags: VersionFlag[] = [];
   if (data.flags !== undefined && !Array.isArray(data.flags)) error('"flags" must be an array.');
   for (const [i, f] of (Array.isArray(data.flags) ? data.flags : []).entries()) {
     const name = `Flag ${i + 1}`;
@@ -120,7 +121,7 @@ export function checkVersions(data: unknown): Issue[] {
       error(`${name}: "quote" ${JSON.stringify(f.quote)} is not in line ${line} of version "${f.version}", which reads ${JSON.stringify(lineText)}.`);
       continue;
     }
-    flags.push({ version: f.version as string, line: (line as number) - 1 });
+    flags.push(f as unknown as VersionFlag);
   }
 
   // Sections (reserved for long poems): they count the lines of the base version.
@@ -159,7 +160,7 @@ export function checkVersions(data: unknown): Issue[] {
   if (base) {
     for (const id of ids) {
       if (id === base) continue;
-      const unflagged = diffLines(texts.get(base)!, texts.get(id)!).filter((h) => !covered(h, flags, base, id));
+      const unflagged = diffLines(texts.get(base)!, texts.get(id)!).filter((h) => flagsForHunk(h, flags, base, id).length === 0);
       if (unflagged.length) {
         warn(`Version "${id}" differs from "${base}" with no flag at ${plural(unflagged.length, 'place')}: ${unflagged.map(where).join('; ')}. Add a flag for each, even one saying there's no preference.`);
       }
@@ -177,18 +178,6 @@ function checkText({ lines }: ParsedText, name: string, warn: (m: string) => voi
   if (lines.some((l) => /<\/?[a-z][^>]*>|&(#\d+|#x[\da-f]+|[a-z]+);/i.test(l))) {
     warn(`${name}: the text contains HTML tags or entities such as &nbsp;.`);
   }
-}
-
-// Whether a flag on either version points into the hunk. For lines present in only one version, a flag
-// on the line just before or after the gap in the other version also counts.
-function covered(h: Hunk, flags: { version: string; line: number }[], base: string, other: string) {
-  const inRange = (line: number, start: number, end: number) =>
-    start < end ? line >= start && line < end : line >= start - 1 && line <= start;
-  return flags.some(
-    (f) =>
-      (f.version === other && inRange(f.line, h.otherStart, h.otherEnd)) ||
-      (f.version === base && inRange(f.line, h.baseStart, h.baseEnd)),
-  );
 }
 
 // A hunk's position in the other version's line numbers, from 1.

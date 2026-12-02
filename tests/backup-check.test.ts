@@ -75,6 +75,13 @@ describe('checkBackup', () => {
     ]);
   });
 
+  it('checks provenance', () => {
+    const provenance = { added: '2026-12-02', base: 'a', versions: [{ id: 'a', source: 'x' }] };
+    expect(checkBackup(backup({ poems: [poem({ provenance })] }))).toEqual([]);
+    const bad = backup({ poems: [poem({ provenance: { ...provenance, versions: [{}] } as never })] });
+    expect(messages(checkBackup(bad), 'error')).toHaveLength(1);
+  });
+
   it('rejects line records past the end of the poem', () => {
     const b = backup({ lineStats: [{ poemId: 'p1', lineIndex: 2, missCount: 0, testCount: 1 }] });
     expect(messages(checkBackup(b), 'error')).toHaveLength(1);

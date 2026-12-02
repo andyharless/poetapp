@@ -4,6 +4,7 @@ import { addScreen } from './screens/add';
 import { detailScreen } from './screens/detail';
 import { listScreen } from './screens/list';
 import { practiceScreen } from './screens/practice';
+import { versionsScreen } from './screens/versions';
 import { setUpUpdates } from './update';
 
 const root = document.getElementById('app')!;
@@ -14,6 +15,7 @@ async function route() {
   try {
     if (page === 'add') await addScreen(root);
     else if (page === 'edit' && id) await addScreen(root, id);
+    else if (page === 'versions') await versionsScreen(root);
     else if (page === 'poem' && id) await detailScreen(root, id);
     else if (page === 'practice' && id) await practiceScreen(root, id, mode === 'run' || mode === 'missed' ? mode : 'whole');
     else await listScreen(root);

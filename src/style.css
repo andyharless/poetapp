@@ -96,3 +96,21 @@ label { display: block; margin: 12px 0 4px; font-weight: 600; }
 .key-hint { text-align: center; margin-top: 12px; }
 .version { margin-top: 32px; text-align: center; font-size: 0.8rem; }
 .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+
+.title { font-weight: 600; }
+details.more summary, details.sources summary { cursor: pointer; color: var(--muted); }
+details.more { margin-top: 4px; }
+details.more .detail { white-space: pre-wrap; margin: 4px 0; }
+details.sources { margin-top: 24px; }
+details.sources > summary { font-weight: 600; color: var(--fg); font-size: 1.1rem; }
+.version-info { margin: 4px 0 8px; font-size: 0.9rem; overflow-wrap: anywhere; }
+.version-info a { color: inherit; }
+.flag { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; margin: 8px 0; font-size: 0.95rem; }
+.flag .choice { margin-top: 6px; }
+.hunk .variant { display: flex; gap: 10px; margin: 6px 0; }
+.hunk .vid { color: var(--muted); font-weight: 600; min-width: 1.5em; }
+.hunk .vlines { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hunk .break { font-size: 0.8rem; font-style: italic; }
+mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: inherit; border-radius: 3px; }
+button.choice { flex: 1; }
+button.choice.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }

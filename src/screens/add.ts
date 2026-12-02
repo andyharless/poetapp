@@ -4,6 +4,7 @@ import { byName } from '../folders';
 import { newId, today } from '../model';
 import { formatText, parseText } from '../parse';
 import { lineMapping } from '../remap';
+import { openVersionsFile } from './versions';
 
 // Adds a new poem, or edits an existing one when `id` is given.
 export async function addScreen(root: HTMLElement, id?: string) {
@@ -49,6 +50,18 @@ export async function addScreen(root: HTMLElement, id?: string) {
     },
   });
 
+  // A file of several versions to compare (docs/versions-format.md), such as one an AI assistant made.
+  const versionsFile = h('input', {
+    type: 'file',
+    accept: 'application/json,.json,text/plain,.txt',
+    onchange: async () => {
+      const f = versionsFile.files?.[0];
+      if (!f) return;
+      error.textContent = (await openVersionsFile(f)) ?? '';
+      versionsFile.value = '';
+    },
+  });
+
   const save = async () => {
     const { lines, breakBefore } = parseText(text.value);
     if (!title.value.trim()) return void (error.textContent = 'Please enter a title.');
@@ -89,6 +102,9 @@ export async function addScreen(root: HTMLElement, id?: string) {
       : null,
     h('label', {}, existing ? 'Or replace with a .txt file' : 'Or load from a .txt file'),
     file,
+    !existing && h('label', {}, 'Or open a versions file'),
+    !existing && h('div', { class: 'muted' }, 'Versions of a poem to compare, with their sources, such as a file an AI assistant made.'),
+    !existing && versionsFile,
     error,
     h('div', { class: 'row', style: 'margin-top:16px' }, h('button', { class: 'primary big', onclick: () => void save() }, 'Save')),
   );

@@ -74,8 +74,7 @@ assistant; if you can't use skills, just follow this file.
    format: line counts, quotes and ids are the common mistakes.
 
 8. **Report to the owner**: the file, the recommendation, how many places the versions differ, and anything
-   you couldn't settle. Rhapsode can't open versions files yet; until it can, also give the recommended text
-   (with any corrections the owner accepts) ready to paste into **Add poem**.
+   you couldn't settle. The owner opens the file in Rhapsode from **Add poem** > **Or open a versions file**.
 
 ## Long poems
 

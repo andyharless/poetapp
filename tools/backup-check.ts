@@ -88,6 +88,12 @@ export function checkBackup(data: unknown): Issue[] {
       if (typeof p.folderId !== 'string') error(`${name}: "folderId" must be a string.`);
       else if (!folderIds.has(p.folderId)) warn(`${name}: folder "${p.folderId}" isn't in "folders", so it will show as Unfiled.`);
     }
+    if (p.provenance !== undefined) {
+      const pr = p.provenance;
+      if (!isObject(pr) || !isDate(pr.added) || !nonEmpty(pr.base) || !Array.isArray(pr.versions) || !pr.versions.every((v) => isObject(v) && nonEmpty(v.id) && nonEmpty(v.source))) {
+        error(`${name}: "provenance" needs "added", "base" and "versions" with an "id" and "source" each; leave it as exported.`);
+      }
+    }
     for (const key of ['lastTested', 'lastPassed'] as const) {
       if (p[key] !== undefined && !isDate(p[key])) error(`${name}: "${key}" must be a date like 2026-11-19.`);
     }
