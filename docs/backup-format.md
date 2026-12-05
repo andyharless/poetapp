@@ -81,6 +81,7 @@ app, such as adding poems or sorting them into folders.
 | `folderId` | string | Optional. The `id` of a folder in `folders`; leave it out for Unfiled. |
 | `lastTested`, `lastPassed` | string | Practice records kept by the app. Leave them as exported; leave them out of new poems. |
 | `lastFirstPassMisses`, `passStreak` | number | Practice records kept by the app, as above. |
+| `provenance` | object | Optional. Where the text came from, for poems added from a versions file ([versions-format.md](versions-format.md)): `added` (date), `file`, `base` (the version the text was built from), `accepted` (`{ version, line }` readings taken from other versions), `corrected` (indexes into `flags` of suggestions used), `edited`, `recommendation`, `versions` (each version's fields except `text`) and `flags`. Leave it as exported; leave it out of new poems. |
 
 Leave `lineStats` and `attempts` exactly as exported.
 

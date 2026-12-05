@@ -1,6 +1,6 @@
 # AI-assisted poem management: design
 
-Status as of 2026-11-21: phases 1 and 2 are built; phase 3 is next. Discussion copy (may be out of date):
+Status as of 2026-12-02: phases 1–3 are built; phase 4 is optional and phase 5 is later. Discussion copy (may be out of date):
 <https://claude.ai/artifact/QzU8moJG4RD32XL4W1SFS5>. This file is the reference.
 
 ## Goals
@@ -28,7 +28,7 @@ remap per-line history when text changes; re-importing a stale export overwrites
 | --- | --- | --- |
 | 1 | Backup format spec and checker: `docs/backup-format.md`, `tools/backup-check.ts`, `npm run check-backup` | Done (2026-11-19) |
 | 2 | Versions format, its spec, and a skill for gathering versions: `docs/versions-format.md`, `tools/versions-check.ts`, `npm run check-versions`, `skills/poem-versions/SKILL.md` | Done (2026-11-21) |
-| 3 | Comparison and choice in the app (imports a versions file, adds the chosen poem, saves provenance) | Next |
+| 3 | Comparison and choice in the app (imports a versions file, adds the chosen poem, saves provenance): `src/screens/versions.ts`, `src/compare.ts`, `Poem.provenance` | Done (2026-12-02, 0.11.0) |
 | 4 | Local MCP server over a backup file, if hand-editing backups proves fragile | Optional |
 | 5 | Sections for long poems | Later |
 
@@ -122,6 +122,12 @@ at a time**, accepting or rejecting each variant. One pair at a time keeps it re
 After the choice, the poem gets an optional `provenance` field (old backups still import): the sources of
 all versions and the AI's guidance, not the other versions' texts. It can be viewed from the poem later.
 Adding the field means updating `src/model.ts`, the backup spec and the checker together.
+
+As built: `provenance` records the date added, the file name, the base version, the variants taken from other
+versions (by version and base line), the suggested corrections used (as indexes into `flags`), whether the
+text was edited by hand, the recommendation, the versions without their texts, and the flags. The poem's page
+shows it under **Sources**. In the app, a hunk's flags are those on either version's lines in it (or beside a
+gap); flags on the base with a `suggest` can be applied directly; the review step allows hand edits.
 
 ### The skill
 

@@ -6,6 +6,15 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.11.0 — 2026-12-02
+
+- **Open a versions file** from **Add poem** to choose between versions of a poem, such as several editions an
+  AI assistant found with their sources. Pick the version to start from (the recommended one is preselected),
+  then compare each other version with it, one at a time: differing words are highlighted, the AI's notes
+  appear beside them, and you keep or use each reading. Review the text, correct it if needed, and add the
+  poem. The folder named in the file is created if you don't have it.
+- A poem added this way lists its sources and the AI's notes under **Sources** on its page.
+
 ## 0.10.0 — 2026-10-04
 
 - **Sort: random** lists poems in a random order, to vary which ones you practice. The order stays the same

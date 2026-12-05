@@ -30,6 +30,11 @@ and there is no account or server: your poems and practice history are stored on
   or all poems together. Each poem is in at most one folder; poems in none are listed as Unfiled.
 - **Choose what to practice.** Sort the list by title, author's surname, least recently tested, least recently
   passed, or randomly (**Shuffle** gives a new random order).
+- **Choose between versions.** Printed texts of a poem often differ. Open a versions file (several versions of
+  a poem with their sources, such as one an AI assistant made; see below) from **Add poem**. Pick the version
+  to start from (the recommended one is preselected), then compare each other version with it, one at a time,
+  and keep or use each reading that differs. The AI's notes appear beside the differences. Review the text and
+  add the poem; its page lists the sources under **Sources**.
 - **Back up.** **Export backup** (at the top of the poem list) saves everything to a JSON file, and **Import
   backup** merges one back in.
 
@@ -83,8 +88,8 @@ Printed texts of a poem often differ, and for memorization one wrong word matter
 access can collect several versions with their sources and say which to choose, following
 [skills/poem-versions/SKILL.md](skills/poem-versions/SKILL.md). It writes a versions file
 ([docs/versions-format.md](docs/versions-format.md)), which you can check with
-`npm run check-versions -- kubla-khan.versions.json`. Rhapsode can't open these files yet; for now, paste the
-chosen text into **Add poem**.
+`npm run check-versions -- kubla-khan.versions.json`. Then, in Rhapsode, tap **Add poem** and choose it under
+**Or open a versions file**.
 
 ## Develop
 
@@ -110,11 +115,12 @@ Built with Vite, TypeScript (no framework), IndexedDB via `idb`, and `vite-plugi
 | `src/remap.ts` | Moves per-line history to the right lines after an edit |
 | `src/parse.ts` | Converts pasted text to lines and stanza breaks, and back |
 | `src/db.ts` | Storage and backup |
-| `src/screens/*` | The screens: list, add/edit, poem detail, practice |
+| `src/screens/*` | The screens: list, add/edit, poem detail, practice, versions (and its sources view) |
 | `src/main.ts` | Hash router |
 | `tools/backup-check.ts` | Checks an edited backup and compares it with the original (no DOM) |
 | `tools/check-backup.ts` | Command-line wrapper: `npm run check-backup` |
 | `src/versions.ts` | Versions file types and line-by-line alignment of two versions |
+| `src/compare.ts` | Word-by-word differences and building the chosen text from versions (no DOM) |
 | `tools/versions-check.ts` | Checks a versions file and summarizes it (no DOM) |
 | `tools/check-versions.ts` | Command-line wrapper: `npm run check-versions` |
 | `skills/poem-versions/` | Instructions for an AI gathering versions of a poem |

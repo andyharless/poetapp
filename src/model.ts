@@ -1,3 +1,5 @@
+import type { PoemVersion, VersionFlag } from './versions';
+
 export interface Poem {
   id: string;
   title: string;
@@ -10,6 +12,21 @@ export interface Poem {
   lastPassed?: string; // yyyy-mm-dd: last whole-poem run-through with zero first-pass misses
   folderId?: string; // undefined (or a deleted folder's id): unfiled
   passStreak?: number; // whole-poem run-throughs in a row, up to the latest, with zero first-pass misses
+  provenance?: Provenance; // where the text came from, if it was added from a versions file
+}
+
+// Saved with a poem added from a versions file (docs/versions-format.md): the sources of all the versions
+// and the AI's guidance, but not the other versions' texts.
+export interface Provenance {
+  added: string; // yyyy-mm-dd
+  file?: string; // the versions file's name
+  base: string; // id of the version the text was built from
+  accepted?: { version: string; line: number }[]; // variants taken from other versions, at this line of the base (from 1)
+  corrected?: number[]; // indexes into flags whose suggested words were put in
+  edited?: boolean; // the text was edited by hand before it was added
+  recommendation?: { base: string; summary: string; detail?: string };
+  versions: Omit<PoemVersion, 'text'>[];
+  flags?: VersionFlag[];
 }
 
 export interface LineStats {
