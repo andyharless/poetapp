@@ -19,12 +19,12 @@ keeps the file's sources and guidance, but not the other versions' texts, as its
 ## Checking a file
 
 ```sh
-npm run check-versions -- kubla-khan.versions.json
+npm run check-versions -- work/kubla-khan.versions.json
 ```
 
 It reports errors that make the file unusable, warns about likely mistakes (such as line numbers copied into
 the text) and missing guidance, and summarizes how each version compares with the recommended one. Name files
-`<title>.versions.json`.
+`<title>.versions.json` and, in a copy of the repository, keep them in `work/`, which git ignores.
 
 ## Example
 
@@ -85,7 +85,7 @@ the text) and missing guidance, and summarizes how each version compares with th
 | `recommendation` | object | Which version to start from and why. Expected whenever the versions differ. |
 | `versions` | array | Required, at least one. |
 | `flags` | array | Optional. Notes on the places where versions differ. |
-| `sections` | array | Optional, reserved for splitting long poems into sections (not used yet). |
+| `sections` | array | Optional. Where to split a long poem into sections (below). |
 
 ### Versions
 
@@ -100,9 +100,29 @@ the text) and missing guidance, and summarizes how each version compares with th
 | `notes` | string | Optional. A short note shown beside the version. |
 | `detail` | string | Optional. Longer background, hidden behind "More". |
 
-Copy the text exactly as the source has it: spelling, capitals and punctuation.
-Remove only what isn't part of the poem: line numbers, page numbers and headers, footnote markers, HTML.
-Leading and trailing spaces on each line are ignored, as in the app.
+Copy the text exactly as the source has it: spelling, capitals, accents and punctuation, except for the
+typography below. Remove only what isn't part of the poem: line numbers, page numbers and headers, footnote
+markers, HTML. Leading and trailing spaces on each line are ignored, as in the app.
+
+#### Typography
+
+Editions often differ only in typography, such as curly or straight apostrophes. Replace these characters
+with their plain equivalents in `text`, `quote` and `suggest`; where there's a plain ASCII equivalent, use it.
+Rhapsode makes them plain before comparing versions, so typography alone never counts as a difference, and the
+checker warns about any left in the file. The table is `TYPOGRAPHY` in `src/typography.ts`.
+
+| Characters | Replace with |
+| --- | --- |
+| Curly and other apostrophes and single quotes: `‘ ’ ‚ ‛ ʼ ′ ´` and the backtick | `'` |
+| Curly double quotes and guillemets: `“ ” „ ‟ ″ « »` | `"` |
+| No-break, thin and other special spaces | a plain space |
+| Zero-width characters, byte-order marks and soft hyphens | nothing (remove them) |
+| Ellipsis character `…` | `...` |
+| Ligatures `ﬀ ﬁ ﬂ` | `ff`, `fi`, `fl` |
+
+Accented letters stay as they are (`è`, `Enëa`). A letter written as a plain letter plus a combining accent is
+treated as the same as the single accented character. Dashes are left alone, since editions use them
+differently on purpose.
 
 ### Recommendation
 
@@ -138,15 +158,20 @@ prefer either reading. The place is usually best flagged on the other version's 
 when the other version lacks it, or flag the other version's line just before or after the gap. A stanza
 break present in one version and not the other also counts as a difference.
 
-### Sections (reserved)
+### Sections
 
 ```json
 "sections": [{ "startLine": 1, "label": "I" }, { "startLine": 37, "label": "II" }]
 ```
 
-For long poems, places to split them into sections of about 50 lines or fewer. `startLine` counts the
-non-blank lines of the recommended base version, from 1, in increasing order; `label` is optional. Rhapsode
-doesn't use sections yet, so leave this out unless asked.
+For long poems, where to split them into sections of about 50 lines or fewer. `startLine` counts the
+non-blank lines of the recommended base version, from 1, in increasing order; the first is 1. `label` is
+optional and not used by the app yet.
+
+When you add the poem, Rhapsode fills in **Sections start at lines** from these, moved to match the text you
+chose (taking a reading that adds or removes lines shifts later starts). You can change them there. Each
+section is added as its own poem titled with its line numbers, such as "Inferno II, lines 1-42". Its page
+numbers lines from the section's first line, so they match the whole poem.
 
 ## What the checker reports
 
@@ -155,5 +180,5 @@ text; duplicate ids; a `recommendation.base` or flag `version` that isn't a vers
 of range or whose `quote` isn't in that line; an unknown flag `kind`; bad dates; sections out of order.
 
 Warnings: versions differ but there's no recommendation; a place where a version differs from the base has no
-flag; lines that look like line or page numbers, or HTML; a `url` without a `retrieved` date; unknown fields
+flag; characters from the typography table; lines that look like line or page numbers, or HTML; a `url` without a `retrieved` date; unknown fields
 (often a misspelling).

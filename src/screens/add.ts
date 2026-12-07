@@ -1,7 +1,7 @@
-import { getPoem, listFolders, savePoem, updatePoem } from '../db';
+import { getPoem, listFolders, listPoems, savePoem, updatePoem } from '../db';
 import { h, mount } from '../dom';
 import { byName } from '../folders';
-import { newId, today } from '../model';
+import { findDuplicate, newId, today } from '../model';
 import { formatText, parseText } from '../parse';
 import { lineMapping } from '../remap';
 import { openVersionsFile } from './versions';
@@ -66,6 +66,8 @@ export async function addScreen(root: HTMLElement, id?: string) {
     const { lines, breakBefore } = parseText(text.value);
     if (!title.value.trim()) return void (error.textContent = 'Please enter a title.');
     if (lines.length === 0) return void (error.textContent = 'The poem text is empty.');
+    const twin = findDuplicate(await listPoems(), title.value, author.value, existing?.id);
+    if (twin && !confirm(`You already have “${twin.title}”${twin.author ? ` by ${twin.author}` : ''}. Save another poem with the same title?`)) return;
     const fields = {
       title: title.value.trim(),
       author: author.value.trim(),
@@ -74,7 +76,10 @@ export async function addScreen(root: HTMLElement, id?: string) {
       breakBefore,
     };
     if (existing) {
-      await updatePoem({ ...existing, ...fields }, lineMapping(existing.lines, lines));
+      const changed = existing.lines.join('\n') !== lines.join('\n');
+      // Once the text changes, its line numbers no longer match the section it came from.
+      const provenance = existing.provenance && changed ? { ...existing.provenance, section: undefined, edited: true } : existing.provenance;
+      await updatePoem({ ...existing, ...fields, provenance }, lineMapping(existing.lines, lines));
     } else {
       await savePoem({ id: newId(), ...fields, createdAt: today() });
     }

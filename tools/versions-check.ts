@@ -1,5 +1,6 @@
 import { parseText, type ParsedText } from '../src/parse.ts';
 import { flagsForHunk } from '../src/compare.ts';
+import { plainTypography, typographyCounts } from '../src/typography.ts';
 import { diffLines, FLAG_KINDS, type Hunk, type VersionFlag, type VersionsFile } from '../src/versions.ts';
 import type { Issue } from './backup-check.ts';
 
@@ -67,7 +68,12 @@ export function checkVersions(data: unknown): Issue[] {
       error(`${name}: "text" must be a string.`);
       continue;
     }
-    const parsed = parseText(v.text);
+    const typo = typographyCounts(v.text);
+    if (typo.size) {
+      const what = [...typo].map(([d, n]) => `${d} (${n})`).join(', ');
+      warn(`${name}: replace typographic characters with plain ones, as listed in docs/versions-format.md: ${what}. Rhapsode makes them plain before comparing.`);
+    }
+    const parsed = parseText(plainTypography(v.text));
     if (parsed.lines.length === 0) {
       error(`${name}: "text" has no lines.`);
       continue;
@@ -117,7 +123,7 @@ export function checkVersions(data: unknown): Issue[] {
       continue;
     }
     const lineText = text.lines[(line as number) - 1];
-    if (nonEmpty(f.quote) && !lineText.includes(f.quote)) {
+    if (nonEmpty(f.quote) && !lineText.includes(plainTypography(f.quote))) {
       error(`${name}: "quote" ${JSON.stringify(f.quote)} is not in line ${line} of version "${f.version}", which reads ${JSON.stringify(lineText)}.`);
       continue;
     }
@@ -192,7 +198,7 @@ export function summarizeVersions(file: VersionsFile): string[] {
   const out = [`"${file.title}"${file.author ? ` by ${file.author}` : ''}, to go in ${file.folder ?? 'Unfiled'}.`];
   const base = file.recommendation?.base;
   if (file.recommendation) out.push(`Recommended base: "${base}". ${file.recommendation.summary}`);
-  const texts = new Map(file.versions.map((v) => [v.id, parseText(v.text)]));
+  const texts = new Map(file.versions.map((v) => [v.id, parseText(plainTypography(v.text))]));
   const flagCount = (id: string) => (file.flags ?? []).filter((f) => f.version === id).length;
   for (const v of file.versions) {
     const t = texts.get(v.id)!;

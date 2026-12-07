@@ -1,4 +1,5 @@
-import { deletePoem, getAttempts, getLineStats, getPoem, listFolders } from '../db';
+import { deletePoem, getAttempts, getLineStats, getPoem, listFolders, savePoem } from '../db';
+import { newId, today } from '../model';
 import { h, mount } from '../dom';
 import { lastRunMisses, recentlyMissed, streakText } from '../session';
 import { provenanceView } from './sources';
@@ -20,15 +21,19 @@ export async function detailScreen(root: HTMLElement, id: string) {
   const practiceButton = (mode: string, label: string) =>
     h('div', { class: 'row', style: 'margin-bottom:8px' }, h('a', { class: 'btn big', href: `#/practice/${id}/${mode}` }, label));
 
+  // Line numbers, every fifth; a section counts on from the poem it was split from.
+  const firstLine = poem.provenance?.section?.first ?? 1;
   const lines = poem.lines.flatMap((line, i) => {
     const st = stats.get(i);
     const count = st && st.testCount > 0 ? `${st.missCount}/${st.testCount}` : '';
+    const n = firstLine + i;
     return [
       poem.breakBefore[i] && h('div', { class: 'stanza-gap' }),
       h(
         'div',
         { class: recent.has(i) ? 'poem-line recent' : 'poem-line' },
-        h('span', { dir: 'auto' }, line),
+        h('span', { class: 'num' }, n % 5 === 0 || i === 0 ? String(n) : ''),
+        h('span', { class: 'text', dir: 'auto' }, line),
         h('span', { class: st && st.missCount > 0 ? 'count hot' : 'count', title: 'first-pass misses / tests' }, count),
       ),
     ];
@@ -40,7 +45,24 @@ export async function detailScreen(root: HTMLElement, id: string) {
       'div',
       { class: 'row spread' },
       h('a', { class: 'btn', href: '#/' }, '‹ Poems'),
-      h('a', { class: 'btn', href: `#/edit/${id}` }, 'Edit'),
+      h(
+        'div',
+        { class: 'row', style: 'margin:0' },
+        h(
+          'button',
+          {
+            onclick: async () => {
+              // A copy to edit, such as to make a section of the poem; practice records aren't copied.
+              const { lastTested: _t, lastFirstPassMisses: _m, lastPassed: _p, passStreak: _s, ...rest } = poem;
+              const copy = { ...rest, id: newId(), title: `${poem.title} (copy)`, createdAt: today() };
+              await savePoem(copy);
+              location.hash = `#/edit/${copy.id}`;
+            },
+          },
+          'Duplicate',
+        ),
+        h('a', { class: 'btn', href: `#/edit/${id}` }, 'Edit'),
+      ),
     ),
     h('h1', {}, poem.title),
     h('div', { class: 'muted' }, [poem.author, folderName && `in ${folderName}`].filter(Boolean).join(' · ')),

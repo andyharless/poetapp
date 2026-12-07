@@ -71,6 +71,8 @@ label { display: block; margin: 12px 0 4px; font-weight: 600; }
 
 .stanza-gap { height: 14px; }
 .poem-line { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.poem-line .num { color: var(--muted); font-size: 0.75rem; min-width: 2.2em; text-align: right; padding-top: 0.2em; font-variant-numeric: tabular-nums; }
+.poem-line .text { flex: 1; min-width: 0; }
 .poem-line .count { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
 .poem-line .count.hot { color: var(--bad); font-weight: 600; }
 .poem-line.recent { box-shadow: inset 3px 0 var(--bad); padding-left: 8px; }
@@ -114,3 +116,5 @@ details.sources > summary { font-weight: 600; color: var(--fg); font-size: 1.1re
 mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: inherit; border-radius: 3px; }
 button.choice { flex: 1; }
 button.choice.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+ul.sections { padding-left: 0; list-style: none; margin: 8px 0; }
+ul.sections li { margin: 6px 0; }

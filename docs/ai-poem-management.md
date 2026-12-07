@@ -1,6 +1,6 @@
 # AI-assisted poem management: design
 
-Status as of 2026-12-02: phases 1–3 are built; phase 4 is optional and phase 5 is later. Discussion copy (may be out of date):
+Status as of 2026-12-07: phases 1–3 are built, with refinements after the first real test (0.12.0); phase 4 is optional; phase 5 is partly built. Discussion copy (may be out of date):
 <https://claude.ai/artifact/QzU8moJG4RD32XL4W1SFS5>. This file is the reference.
 
 ## Goals
@@ -30,7 +30,7 @@ remap per-line history when text changes; re-importing a stale export overwrites
 | 2 | Versions format, its spec, and a skill for gathering versions: `docs/versions-format.md`, `tools/versions-check.ts`, `npm run check-versions`, `skills/poem-versions/SKILL.md` | Done (2026-11-21) |
 | 3 | Comparison and choice in the app (imports a versions file, adds the chosen poem, saves provenance): `src/screens/versions.ts`, `src/compare.ts`, `Poem.provenance` | Done (2026-12-02, 0.11.0) |
 | 4 | Local MCP server over a backup file, if hand-editing backups proves fragile | Optional |
-| 5 | Sections for long poems | Later |
+| 5 | Sections for long poems | Partly (0.12.0): a versions file's `sections` split the chosen text into separate poems titled with line numbers. Grouping, transitions and whole-poem practice are later. |
 
 All tooling (specs, checkers, the skill, an MCP server) lives in this repo.
 
@@ -129,6 +129,23 @@ text was edited by hand, the recommendation, the versions without their texts, a
 shows it under **Sources**. In the app, a hunk's flags are those on either version's lines in it (or beside a
 gap); flags on the base with a `suggest` can be applied directly; the review step allows hand edits.
 
+### Refinements after the first test (0.12.0, Inferno II gathered with Google Antigravity)
+
+- **Typography.** Editions differing only in curly versus straight apostrophes produced many flags. Versions
+  are now made plain before comparing, using one table (`src/typography.ts`, also in the versions spec): curly
+  quotes, special spaces, invisible characters, the ellipsis character and ligatures become plain ASCII, the
+  least common denominator. Accents are kept; dashes are left alone. The skill asks the AI to apply the table,
+  and the checker warns about any characters from it left in a file.
+- **Where files go.** `work/` in the repo is git-ignored and is the default place for versions files and
+  edited backups.
+- **Example prompt.** `skills/poem-versions/example-prompt.md`, an example to adapt rather than a template.
+  It gives the target section length, not a number of sections; the AI chooses the number.
+- **Splitting.** The review step has **Sections start at lines**, prefilled from the file's `sections` mapped
+  onto the chosen text, and adds one poem per section titled "Title, lines a-b". Provenance records the
+  section's lines, and its page numbers lines from there.
+- **Poem page.** Line numbers every fifth line, and **Duplicate** (a copy without practice records, titled
+  "(copy)", opened for editing). Adding or saving a poem with the title and author of another asks first.
+
 ### The skill
 
 A SKILL.md-format folder in this repo (the format is used by several agent tools; an AI without skill support
@@ -137,8 +154,8 @@ supplies, recording sources, writing the versions file, and adding guidance.
 
 ## Sections (phase 5)
 
-Long poems need splitting into sections of about 50 lines or fewer, at breaks the owner chooses. Today the
-owner enters each section as a separate poem.
+Long poems need splitting into sections of about 50 lines or fewer, at breaks the owner chooses. Today each
+section is a separate poem, which the review step can make from a versions file's `sections` (0.12.0).
 
 - Candidate breaks are mechanical (stanza or verse-paragraph breaks, sentence ends); choosing which make units
   the owner can hold in mind is their call. An AI can propose splits; the owner adjusts them, for example by

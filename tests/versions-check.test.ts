@@ -147,3 +147,17 @@ describe('summarizeVersions', () => {
     ]);
   });
 });
+
+describe('typography', () => {
+  it('warns about typographic characters and compares without them', () => {
+    const curly = file({
+      versions: [file().versions[0], { id: 'b', source: 'x', text: A.replace('river,', 'river’s,') }],
+      flags: [{ version: 'b', line: 3, quote: 'river’s', kind: 'likely-error', note: 'stray apostrophe' }],
+    });
+    expect(messages(checkVersions(curly), 'warning')).toEqual([
+      'Version "b": replace typographic characters with plain ones, as listed in docs/versions-format.md: curly and other apostrophes and single quotes (1). Rhapsode makes them plain before comparing.',
+    ]);
+    const onlyTypography = file({ versions: [file().versions[0], { id: 'b', source: 'x', text: A.replace('Alph, the', 'Alph,\u00A0the') }], flags: [] });
+    expect(summarizeVersions(onlyTypography)[3]).toBe('"b": 3 lines, x; same text as "a".');
+  });
+});
