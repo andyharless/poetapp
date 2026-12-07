@@ -12,14 +12,19 @@ several versions of the poem from cited sources, find where they differ, and say
 
 The format is specified in `docs/versions-format.md` in the Rhapsode repository
 (<https://github.com/andyharless/poetapp>). Read it before writing a file. These instructions work for any AI
-assistant; if you can't use skills, just follow this file.
+assistant; if you can't use skills, just follow this file. [example-prompt.md](example-prompt.md) shows how the
+owner typically asks.
 
 ## Rules
 
 - **Never write a poem's text from memory**, not even a line, not even to fill a gap. Every word of every
   version must come from a source you fetched or a file the owner gave you. If you can't fetch a text, say so.
-- Copy text exactly: keep the source's spelling, capitals and punctuation, including old spellings, dashes and
-  curly quotes. Don't correct anything in a version's text; put corrections in flags.
+- Copy text exactly: keep the source's spelling, capitals, accents and punctuation, including old spellings
+  and dashes. Don't correct anything in a version's text; put corrections in flags.
+- The one exception is typography: replace the characters in the **typography table** in
+  `docs/versions-format.md` (curly quotes and apostrophes, special spaces, the ellipsis character, ligatures)
+  with their plain equivalents, such as `’` with `'`. Rhapsode does this before comparing anyway, and doing it
+  in the file means differences in typography alone don't need flags.
 - Record each version's source honestly. If you're unsure where a site got its text, say so in `notes`.
 
 ## Steps
@@ -43,7 +48,7 @@ assistant; if you can't use skills, just follow this file.
 
 3. **Clean the text.** One line of verse per line; a blank line between stanzas. Remove anything that isn't
    the poem: line numbers (often every 5 or 10 lines), page numbers and running heads, footnote markers,
-   editorial notes, HTML. Keep the title out of the text. Rejoin lines a web page or scan wrapped in the
+   editorial notes, HTML. Make typography plain as described under Rules. Keep the title out of the text. Rejoin lines a web page or scan wrapped in the
    middle; where you can't tell if a break is the poet's, keep it and flag it as `uncertain`. Drop
    indentation (the app ignores it).
 
@@ -61,16 +66,18 @@ assistant; if you can't use skills, just follow this file.
    - If the base itself has a likely error, flag it on the base and give the `suggest`ed reading.
 
 6. **Write the file** as `<title>.versions.json` (for example `kubla-khan.versions.json`), UTF-8, following
-   `docs/versions-format.md`.
+   `docs/versions-format.md`. If you're working in a copy of the repository, save it in the `work/` folder
+   (`work/kubla-khan.versions.json`), which git ignores, unless the owner names another place.
 
 7. **Check it** if you can run Node.js in a copy of the repository:
 
    ```sh
-   npm run check-versions -- kubla-khan.versions.json
+   npm run check-versions -- work/kubla-khan.versions.json
    ```
 
    Fix every error. Fix warnings too: an unflagged difference needs a flag, and a "line of only a number"
-   usually means a line number was left in. If you can't run the checker, re-read the file against the
+   usually means a line number was left in, and a typography warning means characters from the table are
+   still in the text. If you can't run the checker, re-read the file against the
    format: line counts, quotes and ids are the common mistakes.
 
 8. **Report to the owner**: the file, the recommendation, how many places the versions differ, and anything
@@ -78,6 +85,10 @@ assistant; if you can't use skills, just follow this file.
 
 ## Long poems
 
-Rhapsode works best with sections of about 50 lines or fewer. Don't split the text in the versions file. If
-the owner asks for suggested section breaks, add `sections` as described in the format, choosing breaks at
-stanza or verse-paragraph ends that make units a reader can hold in mind.
+Rhapsode works best with sections of about 50 lines or fewer, unless the owner asks for another length. For a
+poem longer than about 60 lines, or whenever the owner asks, add `sections` as described in the format. Don't
+split the text itself. Choose the number of sections from the length: as few as keep each near the target
+length. Break at stanza or verse-paragraph ends where the sense breaks (a speech beginning or ending, a change
+of scene), so each section is a unit a reader can hold in mind, and explain the breaks in
+`recommendation.detail`. Rhapsode adds each section as its own poem, titled with its line numbers (for example
+"Inferno II, lines 1-42"), so labels aren't needed.

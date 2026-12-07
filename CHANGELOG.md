@@ -6,6 +6,17 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.12.0 — 2026-12-07
+
+- **Sections for long poems.** When you add a poem from a versions file, **Sections start at lines** lists
+  where to split it, filled in from the file if the AI proposed sections. Each section is added as its own
+  poem titled with its line numbers, such as "Inferno II, lines 1-42".
+- Versions that differ only in typography, such as curly versus straight apostrophes, now count as the same.
+  The text you add uses the plain characters.
+- A poem's page numbers every fifth line. A section's numbers continue from the whole poem's.
+- **Duplicate** on a poem's page makes a copy to edit, without practice records.
+- Adding a poem, or saving one, with the same title and author as another poem asks you first.
+
 ## 0.11.0 — 2026-12-02
 
 - **Open a versions file** from **Add poem** to choose between versions of a poem, such as several editions an

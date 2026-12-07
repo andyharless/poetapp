@@ -34,7 +34,13 @@ and there is no account or server: your poems and practice history are stored on
   a poem with their sources, such as one an AI assistant made; see below) from **Add poem**. Pick the version
   to start from (the recommended one is preselected), then compare each other version with it, one at a time,
   and keep or use each reading that differs. The AI's notes appear beside the differences. Review the text and
-  add the poem; its page lists the sources under **Sources**.
+  add the poem; its page lists the sources under **Sources**. Differences only in typography, such as curly
+  versus straight apostrophes, are ignored; the text uses the plain characters.
+- **Split long poems into sections.** When adding a poem from a versions file, list the lines where sections
+  start (an AI can propose them in the file). Each section is added as its own poem titled with its line
+  numbers, such as "Inferno II, lines 1-42", and its page numbers lines to match the whole poem.
+- **Duplicate a poem** from its page, for example to make a section of it by hand. The copy has no practice
+  records. Adding a poem with the same title and author as another asks you first.
 - **Back up.** **Export backup** (at the top of the poem list) saves everything to a JSON file, and **Import
   backup** merges one back in.
 
@@ -86,9 +92,11 @@ npm run check-backup -- edited.json original.json
 
 Printed texts of a poem often differ, and for memorization one wrong word matters. An AI assistant with web
 access can collect several versions with their sources and say which to choose, following
-[skills/poem-versions/SKILL.md](skills/poem-versions/SKILL.md). It writes a versions file
+[skills/poem-versions/SKILL.md](skills/poem-versions/SKILL.md);
+[example-prompt.md](skills/poem-versions/example-prompt.md) shows how to ask. Keep the files it writes in
+`work/`, which git ignores. It writes a versions file
 ([docs/versions-format.md](docs/versions-format.md)), which you can check with
-`npm run check-versions -- kubla-khan.versions.json`. Then, in Rhapsode, tap **Add poem** and choose it under
+`npm run check-versions -- work/kubla-khan.versions.json`. Then, in Rhapsode, tap **Add poem** and choose it under
 **Or open a versions file**.
 
 ## Develop
@@ -121,6 +129,8 @@ Built with Vite, TypeScript (no framework), IndexedDB via `idb`, and `vite-plugi
 | `tools/check-backup.ts` | Command-line wrapper: `npm run check-backup` |
 | `src/versions.ts` | Versions file types and line-by-line alignment of two versions |
 | `src/compare.ts` | Word-by-word differences and building the chosen text from versions (no DOM) |
+| `src/typography.ts` | The table of typographic characters made plain before comparing versions |
+| `src/sections.ts` | Splitting a poem into sections titled with their line numbers (no DOM) |
 | `tools/versions-check.ts` | Checks a versions file and summarizes it (no DOM) |
 | `tools/check-versions.ts` | Command-line wrapper: `npm run check-versions` |
 | `skills/poem-versions/` | Instructions for an AI gathering versions of a poem |

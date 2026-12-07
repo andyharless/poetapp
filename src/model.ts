@@ -23,7 +23,8 @@ export interface Provenance {
   base: string; // id of the version the text was built from
   accepted?: { version: string; line: number }[]; // variants taken from other versions, at this line of the base (from 1)
   corrected?: number[]; // indexes into flags whose suggested words were put in
-  edited?: boolean; // the text was edited by hand before it was added
+  edited?: boolean; // the text was edited by hand, before it was added or since
+  section?: { first: number; last: number }; // the poem is these lines of the chosen text, split into sections
   recommendation?: { base: string; summary: string; detail?: string };
   versions: Omit<PoemVersion, 'text'>[];
   flags?: VersionFlag[];
@@ -67,4 +68,10 @@ export function today(d: Date = new Date()): string {
 
 export function newId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+// Another poem with the same title and author, ignoring case and surrounding spaces.
+export function findDuplicate(poems: Poem[], title: string, author: string, exceptId?: string): Poem | undefined {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  return poems.find((p) => p.id !== exceptId && same(p.title, title) && same(p.author, author));
 }

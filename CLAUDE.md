@@ -56,7 +56,10 @@ and otherwise the new version loads on the next full relaunch.
   `folders`). docs/backup-format.md documents the format for people and AIs editing backups; keep it and
   tools/backup-check.ts in step with src/model.ts and importAll in src/db.ts.
 - Versions files (`format: "rhapsode-versions"`, `version: 1`) are written by AIs outside the app. Keep
-  docs/versions-format.md, src/versions.ts, tools/versions-check.ts and skills/poem-versions/SKILL.md in step.
+  docs/versions-format.md, src/versions.ts, tools/versions-check.ts and skills/poem-versions/SKILL.md in step,
+  and the typography table in src/typography.ts in step with the one in docs/versions-format.md.
+- `work/` is git-ignored except its README: the owner's versions files and edited backups go there. Never
+  commit anything else in it.
 - Per-line history is keyed by line index. When poem text is edited, src/remap.ts moves history to the
   right lines.
 

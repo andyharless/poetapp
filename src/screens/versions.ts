@@ -3,9 +3,11 @@ import { compose, conflicts, applySuggestion, flagsForHunk, wordDiff, type Accep
 import { listFolders, listPoems, saveFolder, savePoem } from '../db';
 import { h, mount } from '../dom';
 import { byName } from '../folders';
-import { newId, today, type Provenance } from '../model';
+import { findDuplicate, newId, today, type Provenance } from '../model';
 import { formatText, parseText, type ParsedText } from '../parse';
 import { diffLines, type Hunk, type VersionsFile } from '../versions';
+import { mapStarts, parseStarts, sectionTitle, split, type Section } from '../sections';
+import { plainTypography } from '../typography';
 import { flagView, more, versionInfo, versionLabel } from './sources';
 
 // Opens a versions file (docs/versions-format.md): choose a base version, compare the others with it one
@@ -26,7 +28,22 @@ interface State {
 
 let state: State | undefined;
 
-function start(name: string, file: VersionsFile): State {
+// The file with typographic variants made plain (src/typography.ts), so versions differing only in, say,
+// curly versus straight apostrophes match.
+function plain(file: VersionsFile): VersionsFile {
+  return {
+    ...file,
+    versions: file.versions.map((v) => ({ ...v, text: plainTypography(v.text) })),
+    flags: file.flags?.map((f) => ({
+      ...f,
+      quote: plainTypography(f.quote),
+      ...(f.suggest !== undefined && { suggest: plainTypography(f.suggest) }),
+    })),
+  };
+}
+
+function start(name: string, raw: VersionsFile): State {
+  const file = plain(raw);
   const ids = file.versions.map((v) => v.id);
   const base = file.recommendation?.base ?? ids[0];
   return {
@@ -283,13 +300,17 @@ export async function versionsScreen(root: HTMLElement) {
   };
 
   const reviewView = () => {
-    const initial = formatText(composed());
+    const chosen = composed();
+    const initial = formatText(chosen);
     const title = h('input', { type: 'text', autocomplete: 'off', 'aria-label': 'Title' });
     title.value = file.title;
     const author = h('input', { type: 'text', autocomplete: 'off', 'aria-label': 'Author' });
     author.value = file.author;
     const text = h('textarea', { dir: 'auto', 'aria-label': 'Text' });
     text.value = initial;
+    // Section starts from the file, moved to match the chosen text; you can change them.
+    const starts = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'Sections start at lines', placeholder: 'e.g. 1, 43, 88' });
+    starts.value = file.sections ? mapStarts(file.sections.map((x) => x.startLine), chosen).join(', ') : '';
 
     // The file's folder if you have one of that name, a new one if not; otherwise the folder being viewed.
     const wanted = file.folder?.trim();
@@ -303,14 +324,48 @@ export async function versionsScreen(root: HTMLElement) {
       ...byName(folders).map((f) => h('option', { value: f.id, selected: f.id === selected }, f.name)),
       wanted && !match ? h('option', { value: NEW, selected: true }, `New folder: ${wanted}`) : null,
     );
-    const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-    const duplicate = poems.some((p) => same(p.title, file.title) && same(p.author, file.author));
     const error = h('div', { class: 'error' });
+    const preview = h('div');
+    const addButton = h('button', { class: 'primary big', onclick: () => void save() }, 'Add poem');
+
+    // The poems that Add will make: the whole text, or one per section, titled with its line numbers.
+    const plan = (): { title: string; section?: Section; text: ParsedText }[] | string => {
+      const parsed = parseText(text.value);
+      const t = title.value.trim();
+      if (!t) return 'Please enter a title.';
+      if (parsed.lines.length === 0) return 'The poem text is empty.';
+      const at = parseStarts(starts.value, parsed.lines.length);
+      if (typeof at === 'string') return at;
+      if (at.length === 1) return [{ title: t, text: parsed }];
+      return split(parsed, at).map((sec) => ({ title: sectionTitle(t, sec.first, sec.last), section: sec, text: sec.text }));
+    };
+
+    const update = () => {
+      const p = plan();
+      error.textContent = '';
+      if (typeof p === 'string') {
+        mount(preview);
+        addButton.textContent = 'Add poem';
+        return;
+      }
+      const lines = parseText(text.value).lines.length;
+      addButton.textContent = p.length === 1 ? 'Add poem' : `Add as ${p.length} poems`;
+      mount(
+        preview,
+        p.length > 1
+          ? h('ul', { class: 'sections' }, ...p.map((x) => h('li', {}, h('strong', {}, x.title), h('div', { class: 'muted', dir: 'auto' }, x.text.lines[0]))))
+          : lines > 60
+            ? h('div', { class: 'muted' }, `${lines} lines. Long poems are easier to learn in sections of about 50 lines.`)
+            : null,
+      );
+    };
+    for (const el of [title, text, starts]) el.addEventListener('input', update);
 
     const save = async () => {
-      const { lines, breakBefore } = parseText(text.value);
-      if (!title.value.trim()) return void (error.textContent = 'Please enter a title.');
-      if (lines.length === 0) return void (error.textContent = 'The poem text is empty.');
+      const p = plan();
+      if (typeof p === 'string') return void (error.textContent = p);
+      const clashes = p.filter((x) => findDuplicate(poems, x.title, author.value));
+      if (clashes.length && !confirm(`You already have ${clashes.map((x) => `“${x.title}”`).join(', ')}. Add anyway?`)) return;
       let folderId = folder.value || undefined;
       if (folderId === NEW) {
         folderId = newId();
@@ -331,21 +386,32 @@ export async function versionsScreen(root: HTMLElement) {
         versions: file.versions.map(({ text: _text, ...rest }) => rest),
         ...(flags.length && { flags }),
       };
-      const id = newId();
-      await savePoem({
-        id,
-        title: title.value.trim(),
-        author: author.value.trim(),
-        folderId,
-        lines,
-        breakBefore,
-        createdAt: today(),
-        provenance,
-      });
+      const ids: string[] = [];
+      for (const x of p) {
+        const id = newId();
+        ids.push(id);
+        await savePoem({
+          id,
+          title: x.title,
+          author: author.value.trim(),
+          folderId,
+          ...x.text,
+          createdAt: today(),
+          provenance: x.section ? { ...provenance, section: { first: x.section.first, last: x.section.last } } : provenance,
+        });
+      }
       close();
-      location.hash = `#/poem/${id}`;
+      if (ids.length === 1) {
+        location.hash = `#/poem/${ids[0]}`;
+      } else {
+        // show the new sections in the poem list
+        localStorage.setItem('folder', folderId ?? 'all');
+        localStorage.setItem('sort', 'title');
+        location.hash = '#/';
+      }
     };
 
+    update();
     return [
       h(
         'div',
@@ -364,7 +430,7 @@ export async function versionsScreen(root: HTMLElement) {
       ),
       h('label', {}, 'Title'),
       title,
-      duplicate ? h('div', { class: 'muted' }, 'You already have a poem with this title and author.') : null,
+      findDuplicate(poems, file.title, file.author) ? h('div', { class: 'muted' }, 'You already have a poem with this title and author.') : null,
       h('label', {}, 'Author'),
       author,
       h('label', {}, 'Folder'),
@@ -372,8 +438,12 @@ export async function versionsScreen(root: HTMLElement) {
       h('label', {}, 'Text'),
       text,
       h('div', { class: 'muted' }, 'You can still correct the text here. Going back discards edits to it.'),
+      h('label', {}, 'Sections start at lines'),
+      starts,
+      h('div', { class: 'muted' }, 'Leave empty to add one poem. Each section is added as a poem titled with its line numbers.'),
+      preview,
       error,
-      h('div', { class: 'row', style: 'margin-top:16px' }, h('button', { class: 'primary big', onclick: () => void save() }, 'Add poem')),
+      h('div', { class: 'row', style: 'margin-top:16px' }, addButton),
     ];
   };
 
