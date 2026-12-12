@@ -49,6 +49,14 @@ export async function groupScreen(root: HTMLElement, id: string) {
           ),
         )
       : null,
+    sections.length > 1
+      ? h(
+          'div',
+          { style: 'margin:8px 0' },
+          h('div', { class: 'row', style: 'margin-bottom:4px' }, h('a', { class: 'btn big', href: `#/group/${id}/transitions` }, 'Practice transitions')),
+          h('div', { class: 'muted' }, 'The first lines of each section, cued by the end of the one before.'),
+        )
+      : null,
     h('h2', { style: 'margin-top:24px' }, 'Sections'),
     ...sections.map((p, i) =>
       h(

@@ -110,3 +110,47 @@ export function groupStatus(sections: Poem[]): string {
   const passed = sections.filter((p) => p.lastPassed).length;
   return `${passed} of ${sections.length} section${sections.length === 1 ? '' : 's'} passed`;
 }
+
+// How many lines of the previous section cue the start of a section, in place of the title.
+export const BREAK_CUE_LINES = 2;
+
+// The sections as one text, with where each section starts in it (indices from 0).
+export interface Combined {
+  lines: string[];
+  breakBefore: boolean[];
+  starts: number[];
+}
+
+export function combine(sections: Poem[]): Combined {
+  const out: Combined = { lines: [], breakBefore: [], starts: [] };
+  for (const p of sections) {
+    out.starts.push(out.lines.length);
+    out.lines.push(...p.lines);
+    out.breakBefore.push(...p.breakBefore);
+  }
+  return out;
+}
+
+// Which section a line of the combined text is in, and its index there.
+export function locate(starts: number[], line: number): { section: number; line: number } {
+  let s = 0;
+  while (s + 1 < starts.length && starts[s + 1] <= line) s++;
+  return { section: s, line: line - starts[s] };
+}
+
+// The lines a transitions drill asks, in the combined text: the first line or two of every section after the
+// first, each cued by the end of the section before it.
+export function transitionLines(sections: Poem[]): number[] {
+  const { starts } = combine(sections);
+  return sections.flatMap((p, i) => (i === 0 ? [] : [starts[i], ...(p.lines.length > 1 ? [starts[i] + 1] : [])]));
+}
+
+// The lines of a combined-text session that fall in each section, as indices into that section.
+export function perSection(starts: number[], lines: number[]): number[][] {
+  const out = starts.map((): number[] => []);
+  for (const g of lines) {
+    const at = locate(starts, g);
+    out[at.section].push(at.line);
+  }
+  return out;
+}

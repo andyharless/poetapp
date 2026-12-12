@@ -107,14 +107,16 @@ export interface SessionResult {
 }
 
 // Only the first pass counts toward stats; review repeats don't. The poem's
-// last-tested / last-passed record changes only for whole-poem sessions.
+// last-tested / last-passed record changes only for whole-poem sessions. A drill that happens to ask
+// every line, such as the transitions drill on a two-line section, says so with `partial`.
 export function applyResult(
   poem: Poem,
   s: Session,
   existing: LineStats[],
   date: string,
+  partial = s.lines.length !== poem.lines.length,
 ): SessionResult {
-  const whole = s.lines.length === poem.lines.length;
+  const whole = !partial;
   const byIndex = new Map(existing.map((st) => [st.lineIndex, st]));
   const missed = new Set(s.firstPassMisses);
   const lineStats: LineStats[] = s.lines.map((i) => {

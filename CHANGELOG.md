@@ -6,6 +6,16 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.14.0 — 2026-12-12
+
+- **Cues across section breaks.** When you practice a section after the first, its opening lines are cued by
+  the last two lines of the previous section, shown dimmed, instead of by the title. The first section is
+  still cued by the title.
+- **Practice transitions** on a poem in sections asks the first line or two of each section, cued by the end
+  of the section before. Like a missed-lines drill, it updates the lines' history but doesn't count as a
+  run-through of any section.
+- The list of lines missed at the end of practicing a section numbers them as in the whole poem.
+
 ## 0.13.0 — 2026-12-12
 
 - **Long poems in sections are one poem.** Adding a poem from a versions file with **Sections start at lines**

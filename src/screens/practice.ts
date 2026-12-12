@@ -1,17 +1,8 @@
-import { getAttempts, getLineStats, getPoem, saveResult } from '../db';
-import { h, isTouchDevice, mount } from '../dom';
+import { getAttempts, getGroup, getLineStats, getPoem, listPoems, saveResult } from '../db';
+import { BREAK_CUE_LINES, combine, lineRanges, locate, perSection, sectionsOf, transitionLines } from '../groups';
 import { today } from '../model';
-import {
-  allLines,
-  answer,
-  applyResult,
-  createSession,
-  cueLines,
-  currentLine,
-  lastRunMisses,
-  recentlyMissed,
-  type Session,
-} from '../session';
+import { allLines, applyResult, createSession, cueLines, lastRunMisses, recentlyMissed, type Session } from '../session';
+import { drill } from './drill';
 
 // Which lines to practice: the whole poem, the lines missed on the last whole-poem
 // run-through, or the lines missed on their own last try (which drills also update).
@@ -35,124 +26,75 @@ export async function practiceScreen(root: HTMLElement, id: string, mode: Practi
     location.hash = `#/poem/${id}`;
     return;
   }
-  let session: Session = createSession(lines);
-  let revealed = false;
-  let saved = false;
 
-  const finish = async () => {
-    if (saved) return;
-    saved = true;
-    const existing = await getLineStats(id);
-    const r = applyResult(poem, session, existing, today());
-    await saveResult(r.poem, r.lineStats, r.attempt);
-    render();
-  };
+  // In a section after the first, the end of the previous section takes the title's place in the cue.
+  const group = poem.groupId ? await getGroup(poem.groupId) : undefined;
+  const sections = group ? sectionsOf(group.id, await listPoems()) : [];
+  const place = sections.findIndex((p) => p.id === id);
+  const previous = place > 0 ? sections[place - 1].lines.slice(-BREAK_CUE_LINES) : undefined;
+  const first = place >= 0 ? lineRanges(sections)[place].first : 1;
 
-  const mark = (correct: boolean) => {
-    session = answer(session, correct);
-    revealed = false;
-    if (session.phase === 'done') void finish();
-    render();
-  };
+  drill(root, {
+    heading: poem.title,
+    lines: poem.lines,
+    breakBefore: poem.breakBefore,
+    asked: lines,
+    back: `#/poem/${id}`,
+    what: (n) => (missedOnly ? `previously missed line${n === 1 ? '' : 's'}` : 'lines'),
+    banner: (line, s) =>
+      missedOnly ? `Missed line ${s.pos + 1} of ${s.lines.length} (line ${line + 1})` : `Line ${line + 1} of ${poem.lines.length}`,
+    cue: cueLines,
+    // near the start, the title (or the previous section's end) comes before the cue lines
+    lead: (line) =>
+      cueLines(line).length < line ? {} : previous ? { previous } : { title: `${poem.title}${poem.author ? ` — ${poem.author}` : ''}` },
+    number: (line) => first + line,
+    save: async (s) => {
+      const r = applyResult(poem, s, await getLineStats(id), today());
+      await saveResult(r.poem, r.lineStats, r.attempt);
+    },
+  });
+}
 
-  const reveal = () => {
-    revealed = true;
-    render();
-  };
+// A group's transitions drill: the first line or two of each section after the first, cued by the end of the
+// section before. It counts like a missed-lines drill for each section: line history updates, but run-throughs
+// and pass streaks don't.
+export async function transitionsScreen(root: HTMLElement, groupId: string) {
+  const group = await getGroup(groupId);
+  const sections = group ? sectionsOf(groupId, await listPoems()) : [];
+  const asked = transitionLines(sections);
+  if (!group || asked.length === 0) {
+    location.hash = group ? `#/group/${groupId}` : '#/';
+    return;
+  }
+  const text = combine(sections);
+  const at = (line: number) => locate(text.starts, line);
+  // cue lines come from the line's own section; the previous section's end comes before them
+  const cue = (line: number) => cueLines(at(line).line).map((i) => text.starts[at(line).section] + i);
 
-  // Keyboard shortcuts for computers: Space or Enter reveals, → or G is Got it,
-  // ← or M is Missed, Esc leaves.
-  const onKey = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    // let a focused button or link handle its own keys
-    if ((e.target as Element | null)?.closest?.('button, a, input, textarea, select')) return;
-    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (key === 'Escape') location.hash = `#/poem/${id}`;
-    else if (session.phase === 'done') return;
-    else if (!revealed && (key === ' ' || key === 'Enter')) reveal();
-    else if (revealed && (key === 'ArrowRight' || key === 'g')) mark(true);
-    else if (revealed && (key === 'ArrowLeft' || key === 'm')) mark(false);
-    else return;
-    e.preventDefault();
-  };
-  document.addEventListener('keydown', onKey);
-  window.addEventListener('hashchange', () => document.removeEventListener('keydown', onKey), { once: true });
-  const keyHint = isTouchDevice()
-    ? null
-    : h('div', { class: 'muted key-hint' }, 'Keys: Space reveal · ← Missed · → Got it · Esc quit');
-
-  const render = () => {
-    const back = h('a', { class: 'btn', href: `#/poem/${id}` }, session.phase === 'done' ? 'Done' : 'Quit');
-    const asked = session.lines.length;
-    const what = missedOnly ? `previously missed line${asked === 1 ? '' : 's'}` : 'lines';
-
-    if (session.phase === 'done') {
-      const missed = session.firstPassMisses;
-      mount(
-        root,
-        h('div', { class: 'row spread' }, h('h1', {}, poem.title), back),
-        h('h2', {}, saved ? 'Finished' : 'Saving…'),
-        h(
-          'p',
-          {},
-          missed.length === 0
-            ? `Perfect: all ${asked} ${what} remembered on the first try.`
-            : `${missed.length} of ${asked} ${what} missed on the first try:`,
-        ),
-        ...missed.map((i) => h('div', { class: 'poem-line', dir: 'auto' }, `${i + 1}. ${poem.lines[i]}`)),
-      );
-      return;
+  // Results go to each section as a drill of the lines asked there.
+  const save = async (s: Session) => {
+    const date = today();
+    const lines = perSection(text.starts, s.lines);
+    const misses = perSection(text.starts, s.firstPassMisses);
+    for (const [i, poem] of sections.entries()) {
+      if (lines[i].length === 0) continue;
+      const mine: Session = { ...createSession(lines[i]), phase: 'done', firstPassMisses: misses[i] };
+      const r = applyResult(poem, mine, await getLineStats(poem.id), date, true);
+      await saveResult(r.poem, r.lineStats, r.attempt);
     }
-
-    const line = currentLine(session)!;
-    const reviewing = session.phase === 'review';
-    const pct = reviewing
-      ? 100 * (1 - session.queue.length / session.firstPassMisses.length)
-      : (100 * session.pos) / asked;
-    const cues = cueLines(line);
-
-    mount(
-      root,
-      h('div', { class: 'row spread' }, h('div', { class: 'muted' }, poem.title), back),
-      h('div', { class: 'progress' }, h('div', { style: `width:${pct}%` })),
-      h(
-        'div',
-        { class: 'banner' },
-        reviewing
-          ? `Review: ${session.queue.length} line${session.queue.length === 1 ? '' : 's'} to go`
-          : missedOnly
-            ? `Missed line ${session.pos + 1} of ${asked} (line ${line + 1})`
-            : `Line ${line + 1} of ${poem.lines.length}`,
-      ),
-      // the title cues the start of the poem
-      cues.length === line
-        ? h('div', { class: 'cue' }, `${poem.title}${poem.author ? ` — ${poem.author}` : ''}`)
-        : null,
-      ...cues.flatMap((c, k) => [
-        k > 0 && poem.breakBefore[c] && h('div', { class: 'cue-gap' }),
-        h('div', { class: 'cue', dir: 'auto' }, poem.lines[c]),
-      ]),
-      cues.length > 0 && poem.breakBefore[line] ? h('div', { class: 'cue-gap' }) : null,
-      h('div', { class: revealed ? 'target revealed' : 'target', dir: 'auto' }, revealed ? poem.lines[line] : '?'),
-      revealed
-        ? h(
-            'div',
-            { class: 'row' },
-            h('button', { class: 'bad big', onclick: () => mark(false) }, 'Missed'),
-            h('button', { class: 'good big', onclick: () => mark(true) }, 'Got it'),
-          )
-        : h(
-            'div',
-            { class: 'row' },
-            h(
-              'button',
-              { class: 'primary big', onclick: reveal },
-              'Reveal',
-            ),
-          ),
-      keyHint,
-    );
   };
 
-  render();
+  drill(root, {
+    heading: `${group.title}: transitions`,
+    lines: text.lines,
+    breakBefore: text.breakBefore,
+    asked,
+    back: `#/group/${groupId}`,
+    what: (n) => `line${n === 1 ? '' : 's'} after a section break`,
+    banner: (line) => `Section ${at(line).section + 1} of ${sections.length}, line ${line + 1}`,
+    cue,
+    lead: (line) => ({ previous: sections[at(line).section - 1].lines.slice(-BREAK_CUE_LINES) }),
+    number: (line) => line + 1,
+    save,
+  });
 }
