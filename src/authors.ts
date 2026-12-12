@@ -1,5 +1,3 @@
-import type { Poem } from './model';
-
 // Words after the surname that aren't part of it, as in "Martin Luther King Jr."
 const SUFFIXES = new Set(['jr', 'sr', 'ii', 'iii', 'iv']);
 
@@ -41,7 +39,7 @@ export function surname(author: string): string {
 }
 
 // By surname, then whole author name, then title. Poems with no author go last.
-export function compareByAuthor(a: Poem, b: Poem): number {
+export function compareByAuthor(a: { author: string; title: string }, b: { author: string; title: string }): number {
   const sa = surname(a.author);
   const sb = surname(b.author);
   if (!sa !== !sb) return sa ? -1 : 1;

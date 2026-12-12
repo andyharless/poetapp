@@ -34,6 +34,7 @@ export function checkBackup(data: unknown): Issue[] {
     if (!Array.isArray(data[key])) error(`"${key}" must be an array.`);
   }
   if (data.folders !== undefined && !Array.isArray(data.folders)) error('"folders" must be an array.');
+  if (data.groups !== undefined && !Array.isArray(data.groups)) error('"groups" must be an array.');
   if (issues.length) return issues;
 
   const folderIds = new Set<string>();
@@ -45,6 +46,22 @@ export function checkBackup(data: unknown): Issue[] {
     if (folderIds.has(f.id)) error(`Folder id "${f.id}" is used more than once.`);
     folderIds.add(f.id);
   }
+
+  const groupIds = new Set<string>();
+  for (const [i, g] of (data.groups as unknown[] | undefined ?? []).entries()) {
+    if (!isObject(g) || !nonEmpty(g.id) || !nonEmpty(g.title)) {
+      error(`Group ${i + 1} needs a non-empty "id" and "title".`);
+      continue;
+    }
+    if (groupIds.has(g.id)) error(`Group id "${g.id}" is used more than once.`);
+    groupIds.add(g.id);
+    if (typeof g.author !== 'string') error(`Group "${g.title}": "author" must be a string (it may be empty).`);
+    if (!isDate(g.createdAt)) error(`Group "${g.title}": "createdAt" must be a date like 2026-11-19.`);
+    if (g.folderId !== undefined && (typeof g.folderId !== 'string' || !folderIds.has(g.folderId))) {
+      warn(`Group "${g.title}": folder "${String(g.folderId)}" isn't in "folders", so it will show as Unfiled.`);
+    }
+  }
+  const places = new Map<string, Set<number>>(); // group id: the places its sections take
 
   const lineCounts = new Map<string, number>();
   for (const [i, p] of (data.poems as unknown[]).entries()) {
@@ -88,6 +105,18 @@ export function checkBackup(data: unknown): Issue[] {
       if (typeof p.folderId !== 'string') error(`${name}: "folderId" must be a string.`);
       else if (!folderIds.has(p.folderId)) warn(`${name}: folder "${p.folderId}" isn't in "folders", so it will show as Unfiled.`);
     }
+    if (p.groupId !== undefined || p.groupOrder !== undefined) {
+      if (typeof p.groupId !== 'string' || !Number.isInteger(p.groupOrder) || (p.groupOrder as number) < 1) {
+        error(`${name}: "groupId" must be a string and "groupOrder" a whole number from 1, together.`);
+      } else if (!groupIds.has(p.groupId)) {
+        warn(`${name}: group "${p.groupId}" isn't in "groups", so it will show as a separate poem.`);
+      } else {
+        const taken = places.get(p.groupId) ?? new Set();
+        if (taken.has(p.groupOrder as number)) error(`${name}: another section of its group also has "groupOrder" ${p.groupOrder}.`);
+        taken.add(p.groupOrder as number);
+        places.set(p.groupId, taken);
+      }
+    }
     if (p.provenance !== undefined) {
       const pr = p.provenance;
       if (!isObject(pr) || !isDate(pr.added) || !nonEmpty(pr.base) || !Array.isArray(pr.versions) || !pr.versions.every((v) => isObject(v) && nonEmpty(v.id) && nonEmpty(v.source))) {
@@ -101,6 +130,10 @@ export function checkBackup(data: unknown): Issue[] {
       const v = p[key];
       if (v !== undefined && !(Number.isInteger(v) && (v as number) >= 0)) error(`${name}: "${key}" must be a whole number.`);
     }
+  }
+
+  for (const id of groupIds) {
+    if (!places.has(id)) warn(`Group "${id}" has no sections in "poems", so it won't show.`);
   }
 
   let orphanStats = 0;
@@ -155,6 +188,21 @@ export function compareBackups(original: Backup, edited: Backup): Comparison {
     if (!newFolders.has(f.id)) warn(`Folder "${f.name}" was removed, but import doesn't delete folders. Delete it in the app.`);
   }
 
+  const oldGroups = new Map((original.groups ?? []).map((g) => [g.id, g]));
+  for (const g of edited.groups ?? []) {
+    const old = oldGroups.get(g.id);
+    if (!old) changes.push(`Add group "${g.title}" to ${folderName(g.folderId)}.`);
+    else {
+      if (old.title !== g.title) changes.push(`Retitle group "${old.title}" as "${g.title}".`);
+      if (old.author !== g.author) changes.push(`Change the author of group "${g.title}" from "${old.author}" to "${g.author}".`);
+      if ((old.folderId ?? '') !== (g.folderId ?? '')) changes.push(`Move group "${g.title}" from ${folderName(old.folderId)} to ${folderName(g.folderId)}.`);
+    }
+  }
+  const newGroups = new Set((edited.groups ?? []).map((g) => g.id));
+  for (const g of oldGroups.values()) {
+    if (!newGroups.has(g.id)) warn(`Group "${g.title}" was removed, but import doesn't delete groups. Ungroup or delete it in the app.`);
+  }
+
   const history = new Set([...original.lineStats, ...original.attempts].map((x) => x.poemId));
   const oldPoems = new Map(original.poems.map((p) => [p.id, p]));
   const newIds = new Set(edited.poems.map((p) => p.id));
@@ -169,6 +217,9 @@ export function compareBackups(original: Backup, edited: Backup): Comparison {
     }
     if (old.title !== p.title) changes.push(`Retitle "${old.title}" as ${name}.`);
     if (old.author !== p.author) changes.push(`Change the author of ${name} from "${old.author}" to "${p.author}".`);
+    if ((old.groupId ?? '') !== (p.groupId ?? '') || (old.groupOrder ?? 0) !== (p.groupOrder ?? 0)) {
+      changes.push(p.groupId ? `Make ${name} section ${p.groupOrder} of group "${p.groupId}".` : `Take ${name} out of its group.`);
+    }
     if ((old.folderId ?? '') !== (p.folderId ?? '')) {
       changes.push(`Move ${name} from ${folderName(old.folderId)} to ${folderName(p.folderId)}.`);
     }

@@ -1,9 +1,9 @@
 import { checkVersions } from '../../tools/versions-check';
 import { compose, conflicts, applySuggestion, flagsForHunk, wordDiff, type Accepted, type Piece } from '../compare';
-import { listFolders, listPoems, saveFolder, savePoem } from '../db';
+import { listFolders, listGroups, listPoems, saveFolder, saveGroup, savePoem } from '../db';
 import { h, mount } from '../dom';
 import { byName } from '../folders';
-import { findDuplicate, newId, today, type Provenance } from '../model';
+import { findDuplicate, newId, today, type Group, type Poem, type Provenance } from '../model';
 import { formatText, parseText, type ParsedText } from '../parse';
 import { diffLines, type Hunk, type VersionsFile } from '../versions';
 import { mapStarts, parseStarts, sectionTitle, split, type Section } from '../sections';
@@ -148,7 +148,7 @@ export async function versionsScreen(root: HTMLElement) {
   const s = state;
   const { file } = s;
   const flags = file.flags ?? [];
-  const [folders, poems] = await Promise.all([listFolders(), listPoems()]);
+  const [folders, poems, groups] = await Promise.all([listFolders(), listPoems(), listGroups()]);
 
   const render = () => {
     const y = window.scrollY;
@@ -349,7 +349,7 @@ export async function versionsScreen(root: HTMLElement) {
         return;
       }
       const lines = parseText(text.value).lines.length;
-      addButton.textContent = p.length === 1 ? 'Add poem' : `Add as ${p.length} poems`;
+      addButton.textContent = p.length === 1 ? 'Add poem' : `Add in ${p.length} sections`;
       mount(
         preview,
         p.length > 1
@@ -364,8 +364,13 @@ export async function versionsScreen(root: HTMLElement) {
     const save = async () => {
       const p = plan();
       if (typeof p === 'string') return void (error.textContent = p);
-      const clashes = p.filter((x) => findDuplicate(poems, x.title, author.value));
-      if (clashes.length && !confirm(`You already have ${clashes.map((x) => `“${x.title}”`).join(', ')}. Add anyway?`)) return;
+      const clashes = p.filter((x) => findDuplicate(poems, x.title, author.value)).map((x) => x.title);
+      if (p.length > 1) {
+        const t = title.value.trim();
+        const g = findDuplicate(groups, t, author.value);
+        if (g) clashes.unshift(g.title);
+      }
+      if (clashes.length && !confirm(`You already have ${clashes.map((t) => `“${t}”`).join(', ')}. Add anyway?`)) return;
       let folderId = folder.value || undefined;
       if (folderId === NEW) {
         folderId = newId();
@@ -386,29 +391,27 @@ export async function versionsScreen(root: HTMLElement) {
         versions: file.versions.map(({ text: _text, ...rest }) => rest),
         ...(flags.length && { flags }),
       };
-      const ids: string[] = [];
-      for (const x of p) {
-        const id = newId();
-        ids.push(id);
-        await savePoem({
-          id,
-          title: x.title,
-          author: author.value.trim(),
-          folderId,
-          ...x.text,
-          createdAt: today(),
-          provenance: x.section ? { ...provenance, section: { first: x.section.first, last: x.section.last } } : provenance,
-        });
+      const poemOf = (x: (typeof p)[number]): Poem => ({
+        id: newId(),
+        title: x.title,
+        author: author.value.trim(),
+        folderId,
+        ...x.text,
+        createdAt: today(),
+        provenance: x.section ? { ...provenance, section: { first: x.section.first, last: x.section.last } } : provenance,
+      });
+      if (p.length === 1) {
+        const poem = poemOf(p[0]);
+        await savePoem(poem);
+        close();
+        location.hash = `#/poem/${poem.id}`;
+        return;
       }
+      // one poem in sections: a group, with each section a poem of its own
+      const group: Group = { id: newId(), title: title.value.trim(), author: author.value.trim(), folderId, createdAt: today(), provenance };
+      await saveGroup(group, p.map(poemOf));
       close();
-      if (ids.length === 1) {
-        location.hash = `#/poem/${ids[0]}`;
-      } else {
-        // show the new sections in the poem list
-        localStorage.setItem('folder', folderId ?? 'all');
-        localStorage.setItem('sort', 'title');
-        location.hash = '#/';
-      }
+      location.hash = `#/group/${group.id}`;
     };
 
     update();
@@ -430,7 +433,7 @@ export async function versionsScreen(root: HTMLElement) {
       ),
       h('label', {}, 'Title'),
       title,
-      findDuplicate(poems, file.title, file.author) ? h('div', { class: 'muted' }, 'You already have a poem with this title and author.') : null,
+      findDuplicate(poems, file.title, file.author) || findDuplicate(groups, file.title, file.author) ? h('div', { class: 'muted' }, 'You already have a poem with this title and author.') : null,
       h('label', {}, 'Author'),
       author,
       h('label', {}, 'Folder'),
@@ -440,7 +443,7 @@ export async function versionsScreen(root: HTMLElement) {
       h('div', { class: 'muted' }, 'You can still correct the text here. Going back discards edits to it.'),
       h('label', {}, 'Sections start at lines'),
       starts,
-      h('div', { class: 'muted' }, 'Leave empty to add one poem. Each section is added as a poem titled with its line numbers.'),
+      h('div', { class: 'muted' }, 'Leave empty to add the poem whole. With sections, it’s added as one poem in sections, each practiced on its own and titled with its line numbers.'),
       preview,
       error,
       h('div', { class: 'row', style: 'margin-top:16px' }, addButton),

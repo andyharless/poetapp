@@ -13,6 +13,19 @@ export interface Poem {
   folderId?: string; // undefined (or a deleted folder's id): unfiled
   passStreak?: number; // whole-poem run-throughs in a row, up to the latest, with zero first-pass misses
   provenance?: Provenance; // where the text came from, if it was added from a versions file
+  groupId?: string; // the group this poem is a section of, if any (src/groups.ts)
+  groupOrder?: number; // its place in the group: 1, 2, 3
+}
+
+// A long poem kept as sections. Each section is a poem with this group's id; the group gives their order, and
+// their titles, author and folder follow the group's.
+export interface Group {
+  id: string;
+  title: string; // the whole poem's, such as "Inferno II"
+  author: string;
+  folderId?: string;
+  createdAt: string; // yyyy-mm-dd
+  provenance?: Provenance; // of the whole text, if it came from a versions file (without `section`)
 }
 
 // Saved with a poem added from a versions file (docs/versions-format.md): the sources of all the versions
@@ -56,6 +69,7 @@ export interface Folder {
 export interface Backup {
   version: 1;
   folders?: Folder[]; // absent in backups made before folders existed
+  groups?: Group[]; // absent in backups made before groups existed
   poems: Poem[];
   lineStats: LineStats[];
   attempts: Attempt[];
@@ -71,7 +85,7 @@ export function newId(): string {
 }
 
 // Another poem with the same title and author, ignoring case and surrounding spaces.
-export function findDuplicate(poems: Poem[], title: string, author: string, exceptId?: string): Poem | undefined {
+export function findDuplicate<T extends { id: string; title: string; author: string }>(poems: T[], title: string, author: string, exceptId?: string): T | undefined {
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   return poems.find((p) => p.id !== exceptId && same(p.title, title) && same(p.author, author));
 }

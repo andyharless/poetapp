@@ -1,10 +1,12 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Attempt, Backup, Folder, LineStats, Poem } from './model';
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from 'idb';
+import { renumbered, sectionsOf } from './groups';
+import type { Attempt, Backup, Folder, Group, LineStats, Poem } from './model';
 import { remapAttempt, remapLineStats } from './remap';
 import { lastPassDate, passStreak } from './session';
 
 interface PoetDB extends DBSchema {
   folders: { key: string; value: Folder };
+  groups: { key: string; value: Group };
   poems: { key: string; value: Poem };
   lineStats: { key: [string, number]; value: LineStats; indexes: { byPoem: string } };
   attempts: { key: number; value: Attempt; indexes: { byPoem: string } };
@@ -14,7 +16,7 @@ let dbPromise: Promise<IDBPDatabase<PoetDB>> | undefined;
 
 function db() {
   // The database keeps its original 'poetapp' name so existing data survives the rename.
-  dbPromise ??= openDB<PoetDB>('poetapp', 4, {
+  dbPromise ??= openDB<PoetDB>('poetapp', 5, {
     async upgrade(d, oldVersion, _newVersion, tx) {
       if (oldVersion < 1) {
         d.createObjectStore('poems', { keyPath: 'id' });
@@ -36,6 +38,7 @@ function db() {
         }
       }
       if (oldVersion < 4) d.createObjectStore('folders', { keyPath: 'id' });
+      if (oldVersion < 5) d.createObjectStore('groups', { keyPath: 'id' });
     },
   });
   return dbPromise;
@@ -115,7 +118,10 @@ export async function deleteFolder(id: string) {
   await tx.done;
 }
 
+// Deletes a poem and its history. If it was a section, the rest of its group renumber, and a group left
+// with no sections goes too.
 export async function deletePoem(id: string) {
+  const groupId = (await getPoem(id))?.groupId;
   const d = await db();
   const tx = d.transaction(['poems', 'lineStats', 'attempts'], 'readwrite');
   const stats = tx.objectStore('lineStats');
@@ -124,6 +130,75 @@ export async function deletePoem(id: string) {
   for await (const c of attempts.index('byPoem').iterate(id)) c.delete();
   await tx.objectStore('poems').delete(id);
   await tx.done;
+  if (groupId) await renumberGroup(groupId);
+}
+
+export async function listGroups(): Promise<Group[]> {
+  return (await db()).getAll('groups');
+}
+
+export async function getGroup(id: string): Promise<Group | undefined> {
+  return (await db()).get('groups', id);
+}
+
+// Saves a group and makes `sections`, in this order, its sections: each gets the group's id, its place, a
+// title with its line numbers, and the group's author and folder. Any other poem that was in the group
+// leaves it. Used to add a new group, to group existing poems, and after renaming or moving a group.
+export async function saveGroup(group: Group, sections: Poem[]) {
+  const d = await db();
+  const tx = d.transaction(['groups', 'poems'], 'readwrite');
+  await release(tx.objectStore('poems'), group.id, new Set(sections.map((p) => p.id)));
+  for (const p of renumbered(group, sections)) await tx.objectStore('poems').put(p);
+  await tx.objectStore('groups').put(group);
+  await tx.done;
+}
+
+// Takes the group's id off its poems, except those in `keep`.
+async function release(poems: IDBPObjectStore<PoetDB, ('groups' | 'poems')[], 'poems', 'readwrite'>, groupId: string, keep: Set<string>) {
+  for await (const c of poems.iterate()) {
+    if (c.value.groupId === groupId && !keep.has(c.value.id)) {
+      const { groupId: _g, groupOrder: _o, ...rest } = c.value;
+      await c.update(rest);
+    }
+  }
+}
+
+// Renumbers a group's sections and retitles them after one is edited or deleted. Deletes the group if it
+// has no sections left.
+export async function renumberGroup(groupId: string) {
+  const group = await getGroup(groupId);
+  if (!group) return;
+  const sections = sectionsOf(groupId, await listPoems());
+  if (sections.length === 0) await (await db()).delete('groups', groupId);
+  else await saveGroup(group, sections);
+}
+
+// The sections become separate poems again, keeping their titles and history.
+export async function ungroup(groupId: string) {
+  const d = await db();
+  const tx = d.transaction(['groups', 'poems'], 'readwrite');
+  await release(tx.objectStore('poems'), groupId, new Set());
+  await tx.objectStore('groups').delete(groupId);
+  await tx.done;
+}
+
+// Deletes a group with all its sections and their history.
+export async function deleteGroup(groupId: string) {
+  const d = await db();
+  const tx = d.transaction(['groups', 'poems', 'lineStats', 'attempts'], 'readwrite');
+  const ids: string[] = [];
+  for await (const c of tx.objectStore('poems').iterate()) {
+    if (c.value.groupId === groupId) {
+      ids.push(c.value.id);
+      await c.delete();
+    }
+  }
+  for (const id of ids) {
+    for await (const c of tx.objectStore('lineStats').index('byPoem').iterate(id)) await c.delete();
+    for await (const c of tx.objectStore('attempts').index('byPoem').iterate(id)) await c.delete();
+  }
+  await tx.objectStore('groups').delete(groupId);
+  await tx.done;
 }
 
 export async function exportAll(): Promise<Backup> {
@@ -131,18 +206,20 @@ export async function exportAll(): Promise<Backup> {
   return {
     version: 1,
     folders: await d.getAll('folders'),
+    groups: await d.getAll('groups'),
     poems: await d.getAll('poems'),
     lineStats: await d.getAll('lineStats'),
     attempts: await d.getAll('attempts'),
   };
 }
 
-// Merges into existing data; poems with the same id are overwritten.
+// Merges into existing data; folders, groups and poems with the same id are overwritten.
 export async function importAll(b: Backup) {
   if (b?.version !== 1 || !Array.isArray(b.poems)) throw new Error('Not a Rhapsode backup file');
   const d = await db();
-  const tx = d.transaction(['folders', 'poems', 'lineStats', 'attempts'], 'readwrite');
+  const tx = d.transaction(['folders', 'groups', 'poems', 'lineStats', 'attempts'], 'readwrite');
   for (const f of b.folders ?? []) tx.objectStore('folders').put(f);
+  for (const g of b.groups ?? []) tx.objectStore('groups').put(g);
   const ids = new Set(b.poems.map((p) => p.id));
   for (const p of b.poems) {
     // backups made before lastPassed or passStreak existed
@@ -164,4 +241,6 @@ export async function importAll(b: Backup) {
     }
   }
   await tx.done;
+  // sections' line numbers, titles, author and folder follow their group's
+  for (const g of b.groups ?? []) await renumberGroup(g.id);
 }

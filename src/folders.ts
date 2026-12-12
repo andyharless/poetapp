@@ -1,9 +1,9 @@
-import type { Folder, Poem } from './model';
+import type { Folder } from './model';
 
 // Which poems the list shows: 'all', 'unfiled', or a folder id.
 export type FolderChoice = string;
 
-export function inFolder(p: Poem, choice: FolderChoice, folderIds: Set<string>): boolean {
+export function inFolder(p: { folderId?: string }, choice: FolderChoice, folderIds: Set<string>): boolean {
   if (choice === 'all') return true;
   const filed = !!p.folderId && folderIds.has(p.folderId);
   return choice === 'unfiled' ? !filed : p.folderId === choice;

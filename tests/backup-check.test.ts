@@ -133,3 +133,41 @@ describe('compareBackups', () => {
     expect(messages(compareBackups(backup(), newWithRecords).issues, 'warning')).toHaveLength(1);
   });
 });
+
+describe('groups in backups', () => {
+  const g = { id: 'g1', title: 'Inferno II', author: 'Dante Alighieri', createdAt: '2026-12-07', folderId: 'f1' };
+  const sections = [
+    poem({ id: 's1', title: 'Inferno II, lines 1-2', groupId: 'g1', groupOrder: 1 }),
+    poem({ id: 's2', title: 'Inferno II, lines 3-4', groupId: 'g1', groupOrder: 2 }),
+  ];
+
+  it('accepts groups and their sections', () => {
+    expect(checkBackup(backup({ groups: [g], poems: sections }))).toEqual([]);
+  });
+
+  it('checks groups and section places', () => {
+    expect(messages(checkBackup(backup({ groups: [{ ...g, title: '' }] })), 'error')).toHaveLength(1);
+    const twice = [sections[0], { ...sections[1], groupOrder: 1 }];
+    expect(messages(checkBackup(backup({ groups: [g], poems: twice })), 'error')).toEqual([
+      '"Inferno II, lines 3-4": another section of its group also has "groupOrder" 1.',
+    ]);
+    expect(messages(checkBackup(backup({ groups: [g], poems: [{ ...sections[0], groupOrder: 0 }] })), 'error')).toHaveLength(1);
+    expect(messages(checkBackup(backup({ poems: sections })), 'warning')).toHaveLength(2);
+    expect(messages(checkBackup(backup({ groups: [g] })), 'warning')).toEqual([`Group "g1" has no sections in "poems", so it won't show.`]);
+  });
+
+  it('lists group changes', () => {
+    const original = backup({ poems: sections.map(({ groupId: _g, groupOrder: _o, ...p }) => p) });
+    const edited = backup({ groups: [g], poems: sections });
+    expect(compareBackups(original, edited).changes).toEqual([
+      'Add group "Inferno II" to Lyric.',
+      'Make "Inferno II, lines 1-2" section 1 of group "g1".',
+      'Make "Inferno II, lines 3-4" section 2 of group "g1".',
+    ]);
+    const renamed = backup({ groups: [{ ...g, title: 'Canto II' }], poems: sections });
+    expect(compareBackups(edited, renamed).changes).toEqual(['Retitle group "Inferno II" as "Canto II".']);
+    expect(compareBackups(edited, original).issues.map((i) => i.message)).toContain(
+      `Group "Inferno II" was removed, but import doesn't delete groups. Ungroup or delete it in the app.`,
+    );
+  });
+});
