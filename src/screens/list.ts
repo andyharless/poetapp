@@ -1,15 +1,28 @@
 import { compareByAuthor } from '../authors';
-import { deleteFolder, exportAll, importAll, listFolders, listPoems, saveFolder } from '../db';
+import { deleteFolder, exportAll, importAll, listFolders, listGroups, listPoems, saveFolder, saveGroup } from '../db';
 import { h, isTouchDevice, mount } from '../dom';
 import { byName, inFolder, validChoice, type FolderChoice } from '../folders';
-import { newId, type Backup, type Poem } from '../model';
+import { groupOffers, groupStatus, oldestDate, sectionsOf, type GroupOffer } from '../groups';
+import { newId, type Backup, type Group, type Poem } from '../model';
 import { newSeed, shuffled } from '../shuffle';
 
 type Sort = 'title' | 'author' | 'stale' | 'passed' | 'random';
 
-function sortPoems(poems: Poem[], by: Sort, seed: string): Poem[] {
-  if (by === 'random') return shuffled(poems, seed);
-  const copy = [...poems];
+// A row of the list: a poem, or a group standing for all its sections.
+interface Entry {
+  id: string;
+  title: string;
+  author: string;
+  folderId?: string;
+  lastTested?: string; // for a group, its most neglected section's ('' if one was never tested)
+  lastPassed?: string;
+  poem?: Poem;
+  group?: { group: Group; sections: Poem[] };
+}
+
+function sortEntries(entries: Entry[], by: Sort, seed: string): Entry[] {
+  if (by === 'random') return shuffled(entries, seed);
+  const copy = [...entries];
   if (by === 'stale') {
     // never tested first, then oldest test date first
     copy.sort((a, b) => (a.lastTested ?? '').localeCompare(b.lastTested ?? '') || a.title.localeCompare(b.title));
@@ -56,8 +69,39 @@ async function exportBackup(): Promise<string | undefined> {
     : `Downloaded ${asJson.name}.`;
 }
 
+// Sets of sections added before groups existed that you said Not now to, so they aren't offered again.
+const DISMISSED = 'groupOffersDismissed';
+const dismissed = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(DISMISSED) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+};
+
 export async function listScreen(root: HTMLElement) {
-  const [poems, folders] = await Promise.all([listPoems(), listFolders()]);
+  const [poems, folders, groups] = await Promise.all([listPoems(), listFolders(), listGroups()]);
+  const groupIds = new Set(groups.map((g) => g.id));
+  const entries: Entry[] = [
+    ...poems.filter((p) => !p.groupId || !groupIds.has(p.groupId)).map((p) => ({ ...p, poem: p })),
+    ...groups.flatMap((g) => {
+      const sections = sectionsOf(g.id, poems);
+      if (sections.length === 0) return [];
+      return [
+        {
+          id: g.id,
+          title: g.title,
+          author: g.author,
+          folderId: g.folderId,
+          lastTested: oldestDate(sections, 'lastTested'),
+          lastPassed: oldestDate(sections, 'lastPassed'),
+          group: { group: g, sections },
+        },
+      ];
+    }),
+  ];
+  const skip = new Set(dismissed());
+  const offers = groupOffers(poems, groupIds).filter((o) => !skip.has(o.key));
   const folderIds = new Set(folders.map((f) => f.id));
   const folderNames = new Map(folders.map((f) => [f.id, f.name]));
   let sort: Sort = (localStorage.getItem('sort') as Sort) || 'title';
@@ -66,23 +110,88 @@ export async function listScreen(root: HTMLElement) {
   const listEl = h('div');
   const folderBar = h('div');
   const status = h('div', { class: 'muted' });
-  const count = (c: FolderChoice) => poems.filter((p) => inFolder(p, c, folderIds)).length;
+  const count = (c: FolderChoice) => entries.filter((p) => inFolder(p, c, folderIds)).length;
   const reload = () => void listScreen(root);
 
+  // "Group the 3 sections of Inferno II?", for sections added before groups existed
+  const offerCard = (o: GroupOffer) =>
+    h(
+      'div',
+      { class: 'card offer' },
+      h('div', {}, `Group the ${o.sections.length} sections of ${o.title}?`),
+      h('div', { class: 'muted' }, 'They keep their practice history.'),
+      h(
+        'div',
+        { class: 'row' },
+        h(
+          'button',
+          {
+            class: 'primary',
+            onclick: async () => {
+              const first = o.sections[0];
+              const group: Group = {
+                id: newId(),
+                title: o.title,
+                author: o.author,
+                folderId: first.folderId,
+                createdAt: o.sections.map((p) => p.createdAt).sort()[0],
+              };
+              // the whole text's sources, as the sections recorded them
+              if (first.provenance) {
+                const { section: _s, ...whole } = first.provenance;
+                group.provenance = whole;
+              }
+              await saveGroup(group, o.sections);
+              reload();
+            },
+          },
+          'Group',
+        ),
+        h(
+          'button',
+          {
+            onclick: () => {
+              localStorage.setItem(DISMISSED, JSON.stringify([...dismissed(), o.key]));
+              reload();
+            },
+          },
+          'Not now',
+        ),
+      ),
+    );
+
+  const groupCard = (e: Entry) => {
+    const { sections } = e.group!;
+    const lines = sections.reduce((n, p) => n + p.lines.length, 0);
+    return h(
+      'a',
+      { class: 'card', href: `#/group/${e.id}` },
+      h('div', { class: 'title' }, e.title),
+      h('div', { class: 'muted' }, [e.author, choice === 'all' && e.folderId && folderNames.get(e.folderId)].filter(Boolean).join(' · ')),
+      h('div', { class: 'muted' }, `${sections.length} sections · ${lines} lines · ${groupStatus(sections)}`),
+      sort === 'stale' && h('div', { class: 'muted' }, e.lastTested ? `Least recently tested section: ${e.lastTested}` : 'A section was never tested'),
+      sort === 'passed' && h('div', { class: 'muted' }, e.lastPassed ? `Least recently passed section: ${e.lastPassed}` : 'A section was never passed'),
+    );
+  };
+
   const render = () => {
-    if (poems.length === 0) {
+    const offerCards = offers.map(offerCard);
+    if (entries.length === 0) {
       mount(listEl, h('div', { class: 'empty' }, 'No poems yet. Tap “Add poem” to begin.'));
       return;
     }
-    const shown = poems.filter((p) => inFolder(p, choice, folderIds));
+    const shown = entries.filter((p) => inFolder(p, choice, folderIds));
     if (shown.length === 0) {
-      mount(listEl, h('div', { class: 'empty' }, choice === 'unfiled' ? 'No unfiled poems.' : 'No poems in this folder yet.'));
+      mount(listEl, ...offerCards, h('div', { class: 'empty' }, choice === 'unfiled' ? 'No unfiled poems.' : 'No poems in this folder yet.'));
       return;
     }
     mount(
       listEl,
-      ...sortPoems(shown, sort, seed).map((p) =>
-        h(
+      ...offerCards,
+      ...sortEntries(shown, sort, seed).map((e) => {
+        if (e.group) return groupCard(e);
+        const p = e.poem!;
+        return h(
           'a',
           { class: 'card', href: `#/poem/${p.id}` },
           h('div', { class: 'title' }, p.title),
@@ -103,8 +212,8 @@ export async function listScreen(root: HTMLElement) {
           ),
           sort === 'passed' &&
             h('div', { class: 'muted' }, p.lastPassed ? `Last passed ${p.lastPassed}` : 'Never passed'),
-        ),
-      ),
+        );
+      }),
     );
   };
 
@@ -156,7 +265,7 @@ export async function listScreen(root: HTMLElement) {
           });
         },
       },
-      h('option', { value: 'all', selected: choice === 'all' }, `All poems (${poems.length})`),
+      h('option', { value: 'all', selected: choice === 'all' }, `All poems (${entries.length})`),
       ...byName(folders).map((f) => h('option', { value: f.id, selected: choice === f.id }, `${f.name} (${count(f.id)})`)),
       folders.length > 0 && h('option', { value: 'unfiled', selected: choice === 'unfiled' }, `Unfiled (${count('unfiled')})`),
       h('option', { value: NEW }, 'New folder…'),

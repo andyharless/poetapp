@@ -90,5 +90,5 @@ poem longer than about 60 lines, or whenever the owner asks, add `sections` as d
 split the text itself. Choose the number of sections from the length: as few as keep each near the target
 length. Break at stanza or verse-paragraph ends where the sense breaks (a speech beginning or ending, a change
 of scene), so each section is a unit a reader can hold in mind, and explain the breaks in
-`recommendation.detail`. Rhapsode adds each section as its own poem, titled with its line numbers (for example
+`recommendation.detail`. Rhapsode adds the poem in sections, each titled with its line numbers (for example
 "Inferno II, lines 1-42"), so labels aren't needed.

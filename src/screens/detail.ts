@@ -1,4 +1,5 @@
-import { deletePoem, getAttempts, getLineStats, getPoem, listFolders, savePoem } from '../db';
+import { deletePoem, getAttempts, getGroup, getLineStats, getPoem, listFolders, listPoems, savePoem } from '../db';
+import { lineRanges, parseSectionTitle, sectionsOf } from '../groups';
 import { newId, today } from '../model';
 import { h, mount } from '../dom';
 import { lastRunMisses, recentlyMissed, streakText } from '../session';
@@ -11,6 +12,11 @@ export async function detailScreen(root: HTMLElement, id: string) {
     return;
   }
   const folderName = (await listFolders()).find((f) => f.id === poem.folderId)?.name;
+  // a section of a group: where it is among the others
+  const group = poem.groupId ? await getGroup(poem.groupId) : undefined;
+  const sections = group ? sectionsOf(group.id, await listPoems()) : [];
+  const place = sections.findIndex((p) => p.id === id);
+  const range = group ? lineRanges(sections)[place] : undefined;
   const allStats = await getLineStats(id);
   const stats = new Map(allStats.map((s) => [s.lineIndex, s]));
   const recent = new Set(recentlyMissed(poem, allStats));
@@ -22,7 +28,7 @@ export async function detailScreen(root: HTMLElement, id: string) {
     h('div', { class: 'row', style: 'margin-bottom:8px' }, h('a', { class: 'btn big', href: `#/practice/${id}/${mode}` }, label));
 
   // Line numbers, every fifth; a section counts on from the poem it was split from.
-  const firstLine = poem.provenance?.section?.first ?? 1;
+  const firstLine = range?.first ?? poem.provenance?.section?.first ?? 1;
   const lines = poem.lines.flatMap((line, i) => {
     const st = stats.get(i);
     const count = st && st.testCount > 0 ? `${st.missCount}/${st.testCount}` : '';
@@ -53,7 +59,7 @@ export async function detailScreen(root: HTMLElement, id: string) {
           {
             onclick: async () => {
               // A copy to edit, such as to make a section of the poem; practice records aren't copied.
-              const { lastTested: _t, lastFirstPassMisses: _m, lastPassed: _p, passStreak: _s, ...rest } = poem;
+              const { lastTested: _t, lastFirstPassMisses: _m, lastPassed: _p, passStreak: _s, groupId: _g, groupOrder: _o, ...rest } = poem;
               const copy = { ...rest, id: newId(), title: `${poem.title} (copy)`, createdAt: today() };
               await savePoem(copy);
               location.hash = `#/edit/${copy.id}`;
@@ -64,6 +70,15 @@ export async function detailScreen(root: HTMLElement, id: string) {
         h('a', { class: 'btn', href: `#/edit/${id}` }, 'Edit'),
       ),
     ),
+    group
+      ? h(
+          'div',
+          { class: 'row section-nav' },
+          h('a', { href: `#/group/${group.id}` }, `${group.title}: section ${place + 1} of ${sections.length}`),
+          place > 0 && h('a', { href: `#/poem/${sections[place - 1].id}` }, '‹ Previous'),
+          place < sections.length - 1 && h('a', { href: `#/poem/${sections[place + 1].id}` }, 'Next ›'),
+        )
+      : null,
     h('h1', {}, poem.title),
     h('div', { class: 'muted' }, [poem.author, folderName && `in ${folderName}`].filter(Boolean).join(' · ')),
     h(
@@ -94,22 +109,25 @@ export async function detailScreen(root: HTMLElement, id: string) {
     h('h2', { style: 'margin-top:24px' }, 'Lines (misses / tests)'),
     recent.size > 0 ? h('div', { class: 'muted legend' }, 'Marked lines were missed when last tried.') : null,
     ...lines,
-    poem.provenance ? provenanceView(poem.provenance) : null,
+    poem.provenance && !group?.provenance ? provenanceView(poem.provenance) : null,
     h(
       'div',
-      { style: 'margin-top:32px' },
+      { class: 'row', style: 'margin-top:32px' },
+      // a poem that looks like one section of a longer one can be grouped with the others
+      !group && (poem.provenance?.section || parseSectionTitle(poem.title)) && h('a', { class: 'btn', href: `#/makegroup/${id}` }, 'Make group'),
       h(
         'button',
         {
           class: 'danger',
           onclick: async () => {
-            if (confirm(`Delete “${poem.title}” and its history?`)) {
+            const what = group ? 'this section and its history? Later sections are renumbered.' : `“${poem.title}” and its history?`;
+            if (confirm(`Delete ${what}`)) {
               await deletePoem(id);
-              location.hash = '#/';
+              location.hash = group && sections.length > 1 ? `#/group/${group.id}` : '#/';
             }
           },
         },
-        'Delete poem',
+        group ? 'Delete section' : 'Delete poem',
       ),
     ),
   );

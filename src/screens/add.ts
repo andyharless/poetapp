@@ -1,4 +1,4 @@
-import { getPoem, listFolders, listPoems, savePoem, updatePoem } from '../db';
+import { getGroup, getPoem, listFolders, listPoems, renumberGroup, savePoem, updatePoem } from '../db';
 import { h, mount } from '../dom';
 import { byName } from '../folders';
 import { findDuplicate, newId, today } from '../model';
@@ -14,6 +14,8 @@ export async function addScreen(root: HTMLElement, id?: string) {
     return;
   }
   const back = existing ? `#/poem/${existing.id}` : '#/';
+  // A section's title, author and folder follow its group's, so only its text is edited here.
+  const group = existing?.groupId ? await getGroup(existing.groupId) : undefined;
   const folders = byName(await listFolders());
   // a new poem goes in the folder being viewed in the poem list, if any
   const folderIds = new Set(folders.map((f) => f.id));
@@ -66,7 +68,7 @@ export async function addScreen(root: HTMLElement, id?: string) {
     const { lines, breakBefore } = parseText(text.value);
     if (!title.value.trim()) return void (error.textContent = 'Please enter a title.');
     if (lines.length === 0) return void (error.textContent = 'The poem text is empty.');
-    const twin = findDuplicate(await listPoems(), title.value, author.value, existing?.id);
+    const twin = !group && findDuplicate(await listPoems(), title.value, author.value, existing?.id);
     if (twin && !confirm(`You already have “${twin.title}”${twin.author ? ` by ${twin.author}` : ''}. Save another poem with the same title?`)) return;
     const fields = {
       title: title.value.trim(),
@@ -80,6 +82,8 @@ export async function addScreen(root: HTMLElement, id?: string) {
       // Once the text changes, its line numbers no longer match the section it came from.
       const provenance = existing.provenance && changed ? { ...existing.provenance, section: undefined, edited: true } : existing.provenance;
       await updatePoem({ ...existing, ...fields, provenance }, lineMapping(existing.lines, lines));
+      // later sections' line numbers, and so their titles, may have changed
+      if (group) await renumberGroup(group.id);
     } else {
       await savePoem({ id: newId(), ...fields, createdAt: today() });
     }
@@ -91,15 +95,17 @@ export async function addScreen(root: HTMLElement, id?: string) {
     h(
       'div',
       { class: 'row spread' },
-      h('h1', {}, existing ? 'Edit poem' : 'Add poem'),
+      h('h1', {}, group ? 'Edit section' : existing ? 'Edit poem' : 'Add poem'),
       h('a', { class: 'btn', href: back }, 'Cancel'),
     ),
-    h('label', {}, 'Title'),
-    title,
-    h('label', {}, 'Author'),
-    author,
-    folders.length > 0 && h('label', {}, 'Folder'),
-    folders.length > 0 && folder,
+    group && h('h2', {}, existing!.title),
+    group && h('div', { class: 'muted' }, `A section of “${group.title}”. Edit the whole poem to change its title, author or folder.`),
+    !group && h('label', {}, 'Title'),
+    !group && title,
+    !group && h('label', {}, 'Author'),
+    !group && author,
+    !group && folders.length > 0 && h('label', {}, 'Folder'),
+    !group && folders.length > 0 && folder,
     h('label', {}, 'Text'),
     text,
     existing

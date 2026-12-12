@@ -1,6 +1,6 @@
 # AI-assisted poem management: design
 
-Status as of 2026-12-07: phases 1–3 are built, with refinements after the first real test (0.12.0); phase 4 is optional; phase 5 is partly built. Discussion copy (may be out of date):
+Status as of 2026-12-12: phases 1–3 are built, with refinements after the first real test (0.12.0); phase 4 is optional; phase 5 is partly built (groups in 0.13.0). Discussion copy (may be out of date):
 <https://claude.ai/artifact/QzU8moJG4RD32XL4W1SFS5>. This file is the reference.
 
 ## Goals
@@ -30,7 +30,7 @@ remap per-line history when text changes; re-importing a stale export overwrites
 | 2 | Versions format, its spec, and a skill for gathering versions: `docs/versions-format.md`, `tools/versions-check.ts`, `npm run check-versions`, `skills/poem-versions/SKILL.md` | Done (2026-11-21) |
 | 3 | Comparison and choice in the app (imports a versions file, adds the chosen poem, saves provenance): `src/screens/versions.ts`, `src/compare.ts`, `Poem.provenance` | Done (2026-12-02, 0.11.0) |
 | 4 | Local MCP server over a backup file, if hand-editing backups proves fragile | Optional |
-| 5 | Sections for long poems | Partly (0.12.0): a versions file's `sections` split the chosen text into separate poems titled with line numbers. Grouping, transitions and whole-poem practice are later. |
+| 5 | Sections for long poems | Partly: a versions file's `sections` split the chosen text into sections titled with line numbers (0.12.0), added as one poem in sections, with grouping offered for sections added before (0.13.0). Planned: cues across section breaks and a transitions drill (0.14.0), whole-poem practice (0.15.0), making and reshaping sections in the app (0.16.0). |
 
 All tooling (specs, checkers, the skill, an MCP server) lives in this repo.
 
@@ -155,7 +155,12 @@ supplies, recording sources, writing the versions file, and adding guidance.
 ## Sections (phase 5)
 
 Long poems need splitting into sections of about 50 lines or fewer, at breaks the owner chooses. Today each
-section is a separate poem, which the review step can make from a versions file's `sections` (0.12.0).
+section is a poem of its own, which the review step can make from a versions file's `sections` (0.12.0), tied to
+the others by a group that orders them and numbers their lines (0.13.0). The plan for the rest, settled with
+the owner on 2026-12-12: sections stay separate poems linked by a group; the list shows only the group;
+sections keep "lines a-b" titles; a clean whole-poem run counts as a pass for each section; whole-poem practice
+is always available, with a note while some sections haven't passed; a section's first line is cued by the
+last two lines of the previous section; sections added before groups are grouped with one tap when offered.
 
 - Candidate breaks are mechanical (stanza or verse-paragraph breaks, sentence ends); choosing which make units
   the owner can hold in mind is their call. An AI can propose splits; the owner adjusts them, for example by

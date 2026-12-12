@@ -57,6 +57,7 @@ app, such as adding poems or sorting them into folders.
 | --- | --- | --- |
 | `version` | number | Always `1`. |
 | `folders` | array | Optional; missing in backups made before folders existed. |
+| `groups` | array | Optional; missing in backups made before poems in sections existed. |
 | `poems` | array | Required. |
 | `lineStats` | array | Required. Per-line practice records, made by the app. |
 | `attempts` | array | Required. One record per practice session, made by the app. |
@@ -67,6 +68,23 @@ app, such as adding poems or sorting them into folders.
 | --- | --- | --- |
 | `id` | string | Unique among folders; never change it. |
 | `name` | string | Shown in the folder menu. Rename a folder by changing this. |
+
+### Groups
+
+A long poem kept in sections is a group. Each section is a poem in `poems` with the group's `groupId`.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | string | Unique among groups; never change it. |
+| `title` | string | Required, not empty: the whole poem's title, such as "Inferno II". |
+| `author` | string | May be `""`. |
+| `folderId` | string | Optional, as for poems. |
+| `createdAt` | string | Date added, `YYYY-MM-DD`. |
+| `provenance` | object | Optional: where the whole text came from, as for poems but without `section`. Leave it as exported. |
+
+The app keeps each section's title ("Inferno II, lines 1-42"), author and folder in step with its group, and
+works out its line numbers from the sections before it. Import does this too, so change the group, not its
+sections.
 
 ### Poems
 
@@ -81,6 +99,7 @@ app, such as adding poems or sorting them into folders.
 | `folderId` | string | Optional. The `id` of a folder in `folders`; leave it out for Unfiled. |
 | `lastTested`, `lastPassed` | string | Practice records kept by the app. Leave them as exported; leave them out of new poems. |
 | `lastFirstPassMisses`, `passStreak` | number | Practice records kept by the app, as above. |
+| `groupId`, `groupOrder` | string, number | Optional, together: the poem is section `groupOrder` (1, 2, 3…) of the group with id `groupId`. No two sections of a group share a `groupOrder`. A poem whose group isn't in `groups` shows as a separate poem. |
 | `provenance` | object | Optional. Where the text came from, for poems added from a versions file ([versions-format.md](versions-format.md)): `added` (date), `file`, `base` (the version the text was built from), `accepted` (`{ version, line }` readings taken from other versions), `corrected` (indexes into `flags` of suggestions used), `edited`, `section` (`{ first, last }`: the lines of the chosen text this poem holds, when it was added as one of several sections), `recommendation`, `versions` (each version's fields except `text`) and `flags`. Leave it as exported; leave it out of new poems. |
 
 Leave `lineStats` and `attempts` exactly as exported.
@@ -121,10 +140,18 @@ eye,"]` and `"breakBefore": [false, false, true]`.
 **Change a poem's text.** Safe only for a poem that has never been practiced (no `lineStats` or `attempts`
 entries with its `id`). Otherwise edit it in the app.
 
-**Delete a poem or folder.** Not possible through import; do it in the app.
+**Delete a poem, folder or group.** Not possible through import; do it in the app.
 
 ## Long poems
 
-Rhapsode works best with poems of about 50 lines or fewer. Until it can split poems into sections itself,
-enter a long poem as several poems, each a section that the reader can hold in mind as a unit, titled
-for example "Lycidas (1)", "Lycidas (2)".
+Rhapsode works best with poems of about 50 lines or fewer. Enter a longer poem in sections, each a part the
+reader can hold in mind as a unit:
+
+1. Add a group to `groups` with a new `id`, the poem's `title` and `author`, `createdAt`, and `folderId` if it
+   goes in a folder (create the array if it's missing).
+2. Add each section as a poem, as above, with `groupId` set to the group's `id` and `groupOrder` to 1, 2, 3…
+   in order. Give it any title; the app retitles it "Title, lines a-b" on import.
+
+To group sections that are already poems, add the group and set `groupId` and `groupOrder` on them; their
+practice history stays. The easier way is in the app, which offers to group sections titled "Title, lines
+a-b".

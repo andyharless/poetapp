@@ -6,6 +6,27 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.13.0 — 2026-12-12
+
+- **Long poems in sections are one poem.** Adding a poem from a versions file with **Sections start at lines**
+  now adds it as one poem in sections. The poem list shows it as one row, such as "Inferno II · 3 sections ·
+  128 lines · 2 of 3 sections passed", and its page lists the sections with their line numbers and records.
+  Each section is still practiced on its own, with its own history.
+- The poem's page suggests which section to practice next: the first not passed yet, otherwise the one passed
+  longest ago.
+- A section's page links back to the whole poem and to the previous and next sections. Its line numbers follow
+  on from the sections before it, so adding a line to one section renumbers the later ones, and their titles
+  follow.
+- **Edit** on the whole poem's page renames it, changes its author or moves it to another folder; every
+  section follows. **Ungroup** makes the sections separate poems again, and **Delete poem** deletes every
+  section. **Delete section** on a section's page deletes just that one.
+- Sections added with 0.12.0 can be grouped with one tap: the poem list asks "Group the 3 sections of
+  Inferno II?" They keep their practice history. **Make group** on such a section's page lets you pick the
+  sections yourself.
+- Sorting by least recently tested or passed puts a poem in sections where its most neglected section would
+  go. Folder counts count it once.
+- Backups include the poems in sections. Older backups still import.
+
 ## 0.12.0 — 2026-12-07
 
 - **Sections for long poems.** When you add a poem from a versions file, **Sections start at lines** lists

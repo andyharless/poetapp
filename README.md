@@ -37,8 +37,11 @@ and there is no account or server: your poems and practice history are stored on
   add the poem; its page lists the sources under **Sources**. Differences only in typography, such as curly
   versus straight apostrophes, are ignored; the text uses the plain characters.
 - **Split long poems into sections.** When adding a poem from a versions file, list the lines where sections
-  start (an AI can propose them in the file). Each section is added as its own poem titled with its line
-  numbers, such as "Inferno II, lines 1-42", and its page numbers lines to match the whole poem.
+  start (an AI can propose them in the file). The poem is added as one poem in sections: one row in the poem
+  list, with a page listing its sections and suggesting which to practice next. Each section is practiced on
+  its own, is titled with its line numbers, such as "Inferno II, lines 1-42", and numbers its lines to match
+  the whole poem. Rename, move, ungroup or delete the whole poem from its page. Sections added before 0.13.0
+  can be grouped with one tap, keeping their history.
 - **Duplicate a poem** from its page, for example to make a section of it by hand. The copy has no practice
   records. Adding a poem with the same title and author as another asks you first.
 - **Back up.** **Export backup** (at the top of the poem list) saves everything to a JSON file, and **Import
@@ -123,7 +126,7 @@ Built with Vite, TypeScript (no framework), IndexedDB via `idb`, and `vite-plugi
 | `src/remap.ts` | Moves per-line history to the right lines after an edit |
 | `src/parse.ts` | Converts pasted text to lines and stanza breaks, and back |
 | `src/db.ts` | Storage and backup |
-| `src/screens/*` | The screens: list, add/edit, poem detail, practice, versions (and its sources view) |
+| `src/screens/*` | The screens: list, add/edit, poem detail, group, practice, versions (and its sources view) |
 | `src/main.ts` | Hash router |
 | `tools/backup-check.ts` | Checks an edited backup and compares it with the original (no DOM) |
 | `tools/check-backup.ts` | Command-line wrapper: `npm run check-backup` |
@@ -131,6 +134,7 @@ Built with Vite, TypeScript (no framework), IndexedDB via `idb`, and `vite-plugi
 | `src/compare.ts` | Word-by-word differences and building the chosen text from versions (no DOM) |
 | `src/typography.ts` | The table of typographic characters made plain before comparing versions |
 | `src/sections.ts` | Splitting a poem into sections titled with their line numbers (no DOM) |
+| `src/groups.ts` | Poems in sections: order, line numbers, titles, what to practice next, grouping offers (no DOM) |
 | `tools/versions-check.ts` | Checks a versions file and summarizes it (no DOM) |
 | `tools/check-versions.ts` | Command-line wrapper: `npm run check-versions` |
 | `skills/poem-versions/` | Instructions for an AI gathering versions of a poem |
