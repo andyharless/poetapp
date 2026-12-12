@@ -207,4 +207,13 @@ describe('passStreak', () => {
     expect(passStreak([a('2026-01-05', []), a('2026-01-05', [1])])).toBe(0);
     expect(passStreak([a('2026-01-05', [1]), a('2026-01-05', [])])).toBe(1);
   });
+
+  it('keeps a drill that asks every line from counting as a run-through', () => {
+    const s = { ...createSession(allLines(poem.lines.length)), phase: 'done' as const };
+    const r = applyResult(poem, s, [], '2026-02-01', true);
+    expect(r.poem.lastTested).toBeUndefined();
+    expect(r.attempt.lines).toEqual(allLines(poem.lines.length));
+    expect(r.lineStats).toHaveLength(poem.lines.length);
+  });
 });
+

@@ -14,8 +14,8 @@ and there is no account or server: your poems and practice history are stored on
   and blank lines mark stanza breaks. Any script works, including Ancient Greek, Cyrillic and right-to-left
   text such as Hebrew. You can edit a poem later. Practice history stays with lines that are unchanged or
   edited in place, such as a typo fix.
-- **Practice line by line.** The app shows up to five preceding lines (or the title, at the start of the poem)
-  as a cue. You recall the next line, tap **Reveal**, and mark it **Got it** or **Missed**.
+- **Practice line by line.** The app shows up to five preceding lines (or the title, at the start of the poem,
+  or the end of the previous section, at the start of a section) as a cue. You recall the next line, tap **Reveal**, and mark it **Got it** or **Missed**.
 - **Review what you missed.** After the run-through, the lines you missed are asked again, repeating until
   you have got each one right.
 - **Drill just the weak spots.** Besides the whole poem, you can practice only the lines missed on the last
@@ -41,7 +41,8 @@ and there is no account or server: your poems and practice history are stored on
   list, with a page listing its sections and suggesting which to practice next. Each section is practiced on
   its own, is titled with its line numbers, such as "Inferno II, lines 1-42", and numbers its lines to match
   the whole poem. Rename, move, ungroup or delete the whole poem from its page. Sections added before 0.13.0
-  can be grouped with one tap, keeping their history.
+  can be grouped with one tap, keeping their history. **Practice transitions** drills the first lines of each
+  section, cued by the end of the one before.
 - **Duplicate a poem** from its page, for example to make a section of it by hand. The copy has no practice
   records. Adding a poem with the same title and author as another asks you first.
 - **Back up.** **Export backup** (at the top of the poem list) saves everything to a JSON file, and **Import
@@ -126,7 +127,7 @@ Built with Vite, TypeScript (no framework), IndexedDB via `idb`, and `vite-plugi
 | `src/remap.ts` | Moves per-line history to the right lines after an edit |
 | `src/parse.ts` | Converts pasted text to lines and stanza breaks, and back |
 | `src/db.ts` | Storage and backup |
-| `src/screens/*` | The screens: list, add/edit, poem detail, group, practice, versions (and its sources view) |
+| `src/screens/*` | The screens: list, add/edit, poem detail, group, practice (and the drill it shares with a group's transitions), versions (and its sources view) |
 | `src/main.ts` | Hash router |
 | `tools/backup-check.ts` | Checks an edited backup and compares it with the original (no DOM) |
 | `tools/check-backup.ts` | Command-line wrapper: `npm run check-backup` |

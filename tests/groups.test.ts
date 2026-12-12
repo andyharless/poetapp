@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { groupOffers, groupStatus, lineRanges, nextSection, oldestDate, parseSectionTitle, renumbered, sectionsOf } from '../src/groups';
+import {
+  combine,
+  groupOffers,
+  groupStatus,
+  lineRanges,
+  locate,
+  nextSection,
+  oldestDate,
+  parseSectionTitle,
+  perSection,
+  renumbered,
+  sectionsOf,
+  transitionLines,
+} from '../src/groups';
 import type { Group, Poem } from '../src/model';
 
 const poem = (id: string, n: number, over: Partial<Poem> = {}): Poem => ({
@@ -84,5 +97,20 @@ describe('groups', () => {
     expect(groupStatus([poem('a', 1, { lastTested: '2026-12-01', lastPassed: '2026-12-01' }), poem('b', 1), poem('c', 1)])).toBe(
       '1 of 3 sections passed',
     );
+  });
+
+  it('joins the sections into one text', () => {
+    const text = combine([poem('a', 3), poem('b', 1), poem('c', 2)]);
+    expect(text.lines).toEqual(['a 1', 'a 2', 'a 3', 'b 1', 'c 1', 'c 2']);
+    expect(text.starts).toEqual([0, 3, 4]);
+    expect(locate(text.starts, 0)).toEqual({ section: 0, line: 0 });
+    expect(locate(text.starts, 3)).toEqual({ section: 1, line: 0 });
+    expect(locate(text.starts, 5)).toEqual({ section: 2, line: 1 });
+    expect(perSection(text.starts, [1, 3, 4, 5])).toEqual([[1], [0], [0, 1]]);
+  });
+
+  it('asks the first line or two after each section break', () => {
+    expect(transitionLines([poem('a', 3), poem('b', 1), poem('c', 2)])).toEqual([3, 4, 5]);
+    expect(transitionLines([poem('a', 3)])).toEqual([]);
   });
 });

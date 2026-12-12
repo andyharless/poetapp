@@ -79,6 +79,7 @@ label { display: block; margin: 12px 0 4px; font-weight: 600; }
 .legend { margin-bottom: 8px; }
 
 .cue { color: var(--muted); font-size: 1.15rem; margin: 6px 0; }
+.cue.previous { opacity: 0.6; }
 .cue-gap { height: 10px; }
 .target {
   border: 2px dashed var(--line); border-radius: 12px; padding: 18px 14px;

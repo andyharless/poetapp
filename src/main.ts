@@ -4,7 +4,7 @@ import { addScreen } from './screens/add';
 import { detailScreen } from './screens/detail';
 import { groupEditScreen, groupScreen, makeGroupScreen } from './screens/group';
 import { listScreen } from './screens/list';
-import { practiceScreen } from './screens/practice';
+import { practiceScreen, transitionsScreen } from './screens/practice';
 import { versionsScreen } from './screens/versions';
 import { setUpUpdates } from './update';
 
@@ -19,6 +19,7 @@ async function route() {
     else if (page === 'versions') await versionsScreen(root);
     else if (page === 'poem' && id) await detailScreen(root, id);
     else if (page === 'group' && id && mode === 'edit') await groupEditScreen(root, id);
+    else if (page === 'group' && id && mode === 'transitions') await transitionsScreen(root, id);
     else if (page === 'group' && id) await groupScreen(root, id);
     else if (page === 'makegroup' && id) await makeGroupScreen(root, id);
     else if (page === 'practice' && id) await practiceScreen(root, id, mode === 'run' || mode === 'missed' ? mode : 'whole');
