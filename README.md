@@ -42,7 +42,8 @@ and there is no account or server: your poems and practice history are stored on
   its own, is titled with its line numbers, such as "Inferno II, lines 1-42", and numbers its lines to match
   the whole poem. Rename, move, ungroup or delete the whole poem from its page. Sections added before 0.13.0
   can be grouped with one tap, keeping their history. **Practice transitions** drills the first lines of each
-  section, cued by the end of the one before.
+  section, cued by the end of the one before, and **Practice whole poem** runs through every section in order;
+  a clean whole-poem run passes every section.
 - **Duplicate a poem** from its page, for example to make a section of it by hand. The copy has no practice
   records. Adding a poem with the same title and author as another asks you first.
 - **Back up.** **Export backup** (at the top of the poem list) saves everything to a JSON file, and **Import
@@ -127,7 +128,7 @@ Built with Vite, TypeScript (no framework), IndexedDB via `idb`, and `vite-plugi
 | `src/remap.ts` | Moves per-line history to the right lines after an edit |
 | `src/parse.ts` | Converts pasted text to lines and stanza breaks, and back |
 | `src/db.ts` | Storage and backup |
-| `src/screens/*` | The screens: list, add/edit, poem detail, group, practice (and the drill it shares with a group's transitions), versions (and its sources view) |
+| `src/screens/*` | The screens: list, add/edit, poem detail, group, practice (and the drill it shares with a group's transitions and whole-poem practice), versions (and its sources view) |
 | `src/main.ts` | Hash router |
 | `tools/backup-check.ts` | Checks an edited backup and compares it with the original (no DOM) |
 | `tools/check-backup.ts` | Command-line wrapper: `npm run check-backup` |

@@ -1,7 +1,7 @@
 import { deleteGroup, getGroup, getPoem, listFolders, listGroups, listPoems, saveGroup, ungroup } from '../db';
 import { h, mount } from '../dom';
 import { byName } from '../folders';
-import { groupStatus, lineRanges, nextSection, parseSectionTitle, sectionsOf } from '../groups';
+import { groupStatus, lineRanges, nextSection, parseSectionTitle, sectionsOf, unpassed } from '../groups';
 import { newId, today, type Group, type Poem } from '../model';
 import { streakText } from '../session';
 import { provenanceView } from './sources';
@@ -21,6 +21,7 @@ export async function groupScreen(root: HTMLElement, id: string) {
   const total = ranges.at(-1)?.last ?? 0;
   const next = nextSection(sections);
   const nextRange = next && ranges[sections.indexOf(next.poem)];
+  const notPassed = unpassed(sections).length;
 
   mount(
     root,
@@ -32,7 +33,18 @@ export async function groupScreen(root: HTMLElement, id: string) {
     ),
     h('h1', {}, group.title),
     h('div', { class: 'muted' }, [group.author, folderName && `in ${folderName}`].filter(Boolean).join(' · ')),
-    h('div', { class: 'muted' }, `${sections.length} section${sections.length === 1 ? '' : 's'} · ${total} lines · ${groupStatus(sections)}`),
+    h('div', { class: 'muted' }, `${sections.length} section${sections.length === 1 ? '' : 's'} · ${total} lines · ${groupStatus(group, sections)}`),
+    // the whole poem's own record, from whole-poem run-throughs
+    group.lastTested
+      ? h(
+          'div',
+          { class: 'muted' },
+          `Whole poem last tested ${group.lastTested} · ${
+            group.passStreak ? streakText(group.passStreak) : `${group.lastFirstPassMisses} of ${total} lines missed`
+          }`,
+        )
+      : null,
+    group.lastPassed && !group.passStreak ? h('div', { class: 'muted' }, `Whole poem last passed ${group.lastPassed}`) : null,
     next && nextRange
       ? h(
           'div',
@@ -55,6 +67,22 @@ export async function groupScreen(root: HTMLElement, id: string) {
           { style: 'margin:8px 0' },
           h('div', { class: 'row', style: 'margin-bottom:4px' }, h('a', { class: 'btn big', href: `#/group/${id}/transitions` }, 'Practice transitions')),
           h('div', { class: 'muted' }, 'The first lines of each section, cued by the end of the one before.'),
+        )
+      : null,
+    sections.length > 0
+      ? h(
+          'div',
+          { style: 'margin:8px 0' },
+          h('div', { class: 'row', style: 'margin-bottom:4px' }, h('a', { class: 'btn big', href: `#/group/${id}/practice` }, 'Practice whole poem')),
+          h(
+            'div',
+            { class: 'muted' },
+            notPassed === 0
+              ? `All ${total} lines in order. A clean run passes every section.`
+              : `All ${total} lines in order. ${
+                  notPassed === sections.length ? 'No section has' : `${notPassed} of ${sections.length} sections ${notPassed === 1 ? 'hasn’t' : 'haven’t'}`
+                } passed yet.`,
+          ),
         )
       : null,
     h('h2', { style: 'margin-top:24px' }, 'Sections'),

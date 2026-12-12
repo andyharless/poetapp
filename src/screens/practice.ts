@@ -1,5 +1,5 @@
-import { getAttempts, getGroup, getLineStats, getPoem, listPoems, saveResult } from '../db';
-import { BREAK_CUE_LINES, combine, lineRanges, locate, perSection, sectionsOf, transitionLines } from '../groups';
+import { getAttempts, getGroup, getLineStats, getPoem, listPoems, saveGroupRun, saveResult } from '../db';
+import { BREAK_CUE_LINES, combine, lineRanges, locate, perSection, recordRun, sectionRuns, sectionsOf, transitionLines } from '../groups';
 import { today } from '../model';
 import { allLines, applyResult, createSession, cueLines, lastRunMisses, recentlyMissed, type Session } from '../session';
 import { drill } from './drill';
@@ -94,6 +94,42 @@ export async function transitionsScreen(root: HTMLElement, groupId: string) {
     banner: (line) => `Section ${at(line).section + 1} of ${sections.length}, line ${line + 1}`,
     cue,
     lead: (line) => ({ previous: sections[at(line).section - 1].lines.slice(-BREAK_CUE_LINES) }),
+    number: (line) => line + 1,
+    save,
+  });
+}
+
+// A whole-poem run-through of a group: every section in order, with the usual cue running across the breaks.
+// Each section gets the result as a run-through of its own, so a clean run passes every section, and the
+// group keeps its own record.
+export async function wholePoemScreen(root: HTMLElement, groupId: string) {
+  const group = await getGroup(groupId);
+  const sections = group ? sectionsOf(groupId, await listPoems()) : [];
+  const text = combine(sections);
+  if (!group || text.lines.length === 0) {
+    location.hash = group ? `#/group/${groupId}` : '#/';
+    return;
+  }
+  const at = (line: number) => locate(text.starts, line);
+
+  const save = async (s: Session) => {
+    const date = today();
+    const runs = sectionRuns(sections, text.starts, s.firstPassMisses);
+    const results = [];
+    for (const [i, poem] of sections.entries()) results.push(applyResult(poem, runs[i], await getLineStats(poem.id), date, false));
+    await saveGroupRun(recordRun(group, s.firstPassMisses.length, date), results);
+  };
+
+  drill(root, {
+    heading: group.title,
+    lines: text.lines,
+    breakBefore: text.breakBefore,
+    asked: allLines(text.lines.length),
+    back: `#/group/${groupId}`,
+    what: () => 'lines',
+    banner: (line) => `Line ${line + 1} of ${text.lines.length} · section ${at(line).section + 1} of ${sections.length}`,
+    cue: cueLines,
+    lead: (line) => (cueLines(line).length < line ? {} : { title: `${group.title}${group.author ? ` — ${group.author}` : ''}` }),
     number: (line) => line + 1,
     save,
   });

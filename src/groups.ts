@@ -1,5 +1,6 @@
 import type { Group, Poem } from './model';
 import { sectionTitle } from './sections';
+import { allLines, createSession, type Session } from './session';
 
 // A long poem kept as sections: each section is its own poem, tied to the others by a group that gives
 // their order. Line numbers and section titles are worked out from that order. No DOM.
@@ -103,12 +104,30 @@ export function oldestDate(sections: Poem[], field: 'lastTested' | 'lastPassed')
   return oldest ?? '';
 }
 
-// "2 of 3 sections passed"
-export function groupStatus(sections: Poem[]): string {
+// "2 of 3 sections passed", or once every section has passed, the whole poem's own record
+export function groupStatus(group: Group, sections: Poem[]): string {
   const tested = sections.filter((p) => p.lastTested).length;
-  if (tested === 0) return 'Never tested';
+  if (tested === 0 && !group.lastTested) return 'Never tested';
   const passed = sections.filter((p) => p.lastPassed).length;
-  return `${passed} of ${sections.length} section${sections.length === 1 ? '' : 's'} passed`;
+  if (passed < sections.length) return `${passed} of ${sections.length} section${sections.length === 1 ? '' : 's'} passed`;
+  if (group.passStreak) return `whole poem passed, ${group.passStreak} in a row`;
+  return group.lastPassed ? `whole poem last passed ${group.lastPassed}` : 'every section passed';
+}
+
+// The sections that have never passed, for the note beside whole-poem practice.
+export function unpassed(sections: Poem[]): Poem[] {
+  return sections.filter((p) => !p.lastPassed);
+}
+
+// The group's own record after a whole-poem run-through with `misses` first-pass misses.
+export function recordRun(group: Group, misses: number, date: string): Group {
+  return {
+    ...group,
+    lastTested: date,
+    lastFirstPassMisses: misses,
+    lastPassed: misses === 0 ? date : group.lastPassed,
+    passStreak: misses === 0 ? (group.passStreak ?? 0) + 1 : 0,
+  };
 }
 
 // How many lines of the previous section cue the start of a section, in place of the title.
@@ -153,4 +172,11 @@ export function perSection(starts: number[], lines: number[]): number[][] {
     out[at.section].push(at.line);
   }
   return out;
+}
+
+// A whole-poem run-through, as a finished run-through of each section: every line of it asked, and the
+// first-pass misses that fell in it.
+export function sectionRuns(sections: Poem[], starts: number[], firstPassMisses: number[]): Session[] {
+  const misses = perSection(starts, firstPassMisses);
+  return sections.map((p, i) => ({ ...createSession(allLines(p.lines.length)), phase: 'done', firstPassMisses: misses[i] }));
 }

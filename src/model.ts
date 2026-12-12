@@ -26,6 +26,11 @@ export interface Group {
   folderId?: string;
   createdAt: string; // yyyy-mm-dd
   provenance?: Provenance; // of the whole text, if it came from a versions file (without `section`)
+  // The whole-poem record, from whole-poem run-throughs only (each also counts as a run-through of every section)
+  lastTested?: string; // yyyy-mm-dd
+  lastFirstPassMisses?: number; // across all sections
+  lastPassed?: string; // yyyy-mm-dd: last whole-poem run-through with zero first-pass misses
+  passStreak?: number; // whole-poem run-throughs in a row, up to the latest, with zero first-pass misses
 }
 
 // Saved with a poem added from a versions file (docs/versions-format.md): the sources of all the versions

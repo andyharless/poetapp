@@ -1,6 +1,6 @@
 # AI-assisted poem management: design
 
-Status as of 2026-12-12: phases 1–3 are built, with refinements after the first real test (0.12.0); phase 4 is optional; phase 5 is partly built (groups in 0.13.0, transitions in 0.14.0). Discussion copy (may be out of date):
+Status as of 2026-12-12: phases 1–3 are built, with refinements after the first real test (0.12.0); phase 4 is optional; phase 5 is partly built (groups in 0.13.0, transitions in 0.14.0, whole-poem practice in 0.15.0). Discussion copy (may be out of date):
 <https://claude.ai/artifact/QzU8moJG4RD32XL4W1SFS5>. This file is the reference.
 
 ## Goals
@@ -30,7 +30,7 @@ remap per-line history when text changes; re-importing a stale export overwrites
 | 2 | Versions format, its spec, and a skill for gathering versions: `docs/versions-format.md`, `tools/versions-check.ts`, `npm run check-versions`, `skills/poem-versions/SKILL.md` | Done (2026-11-21) |
 | 3 | Comparison and choice in the app (imports a versions file, adds the chosen poem, saves provenance): `src/screens/versions.ts`, `src/compare.ts`, `Poem.provenance` | Done (2026-12-02, 0.11.0) |
 | 4 | Local MCP server over a backup file, if hand-editing backups proves fragile | Optional |
-| 5 | Sections for long poems | Partly: a versions file's `sections` split the chosen text into sections titled with line numbers (0.12.0), added as one poem in sections, with grouping offered for sections added before (0.13.0); cues across section breaks and a transitions drill (0.14.0). Planned: whole-poem practice (0.15.0), making and reshaping sections in the app (0.16.0). |
+| 5 | Sections for long poems | Partly: a versions file's `sections` split the chosen text into sections titled with line numbers (0.12.0), added as one poem in sections, with grouping offered for sections added before (0.13.0); cues across section breaks and a transitions drill (0.14.0); whole-poem practice, counting as a run-through of each section, with the whole poem's own record (0.15.0). Planned: making and reshaping sections in the app (0.16.0). |
 
 All tooling (specs, checkers, the skill, an MCP server) lives in this repo.
 

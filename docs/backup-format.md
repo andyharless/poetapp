@@ -81,6 +81,10 @@ A long poem kept in sections is a group. Each section is a poem in `poems` with 
 | `folderId` | string | Optional, as for poems. |
 | `createdAt` | string | Date added, `YYYY-MM-DD`. |
 | `provenance` | object | Optional: where the whole text came from, as for poems but without `section`. Leave it as exported. |
+| `lastTested`, `lastFirstPassMisses`, `lastPassed`, `passStreak` | string, number | Optional: the whole poem's own record, from whole-poem run-throughs, kept like a poem's. The app maintains these; leave them as exported and leave them out of new groups. |
+
+A whole-poem run-through also counts as a run-through of each section, so it updates each section's record,
+line history and attempts as well.
 
 The app keeps each section's title ("Inferno II, lines 1-42"), author and folder in step with its group, and
 works out its line numbers from the sections before it. Import does this too, so change the group, not its
