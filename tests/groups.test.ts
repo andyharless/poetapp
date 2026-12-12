@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { groupOffers, groupStatus, lineRanges, nextSection, oldestDate, parseSectionTitle, renumbered, sectionsOf } from '../src/groups';
+import type { Group, Poem } from '../src/model';
+
+const poem = (id: string, n: number, over: Partial<Poem> = {}): Poem => ({
+  id,
+  title: id,
+  author: 'Dante Alighieri',
+  lines: Array.from({ length: n }, (_, i) => `${id} ${i + 1}`),
+  breakBefore: new Array<boolean>(n).fill(false),
+  createdAt: '2026-12-07',
+  ...over,
+});
+
+const group: Group = { id: 'g', title: 'Inferno II', author: 'Dante Alighieri', folderId: 'f', createdAt: '2026-12-07' };
+
+describe('groups', () => {
+  it('lists a group’s sections in order', () => {
+    const poems = [poem('b', 2, { groupId: 'g', groupOrder: 2 }), poem('x', 1), poem('a', 3, { groupId: 'g', groupOrder: 1 })];
+    expect(sectionsOf('g', poems).map((p) => p.id)).toEqual(['a', 'b']);
+  });
+
+  it('numbers lines on from the previous section', () => {
+    expect(lineRanges([poem('a', 3), poem('b', 2), poem('c', 1)])).toEqual([
+      { first: 1, last: 3 },
+      { first: 4, last: 5 },
+      { first: 6, last: 6 },
+    ]);
+  });
+
+  it('renumbers and retitles sections, returning only the ones that change', () => {
+    const a = poem('a', 3, { groupId: 'g', groupOrder: 1, title: 'Inferno II, lines 1-3', folderId: 'f' });
+    const b = poem('b', 4, { title: 'Inferno II, lines 4-5' });
+    const out = renumbered(group, [a, b]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ id: 'b', groupId: 'g', groupOrder: 2, title: 'Inferno II, lines 4-7', folderId: 'f' });
+    expect(renumbered({ ...group, title: 'Canto II' }, [a]).map((p) => p.title)).toEqual(['Canto II, lines 1-3']);
+  });
+
+  it('reads section titles', () => {
+    expect(parseSectionTitle('Inferno II, lines 1-42')).toEqual({ base: 'Inferno II', first: 1, last: 42 });
+    expect(parseSectionTitle('Inferno II, line 142')).toEqual({ base: 'Inferno II', first: 142, last: 142 });
+    expect(parseSectionTitle('Inferno II')).toBeUndefined();
+    expect(parseSectionTitle('X, lines 9-3')).toBeUndefined();
+  });
+
+  it('offers to group sections added before groups existed', () => {
+    const from = { added: '2026-12-07', file: 'inferno-ii.versions.json', base: 'a', versions: [] };
+    const s1 = poem('s1', 42, { title: 'Inferno II, lines 1-42', provenance: { ...from, section: { first: 1, last: 42 } } });
+    const s2 = poem('s2', 46, { title: 'Inferno II, lines 43-88', provenance: { ...from, section: { first: 43, last: 88 } } });
+    const offers = groupOffers([s2, poem('other', 3), s1], new Set());
+    expect(offers).toHaveLength(1);
+    expect(offers[0]).toMatchObject({ title: 'Inferno II', author: 'Dante Alighieri' });
+    expect(offers[0].sections.map((p) => p.id)).toEqual(['s1', 's2']);
+    // not when grouped already, when there's a gap, or when only one section is left
+    expect(groupOffers([{ ...s1, groupId: 'g' }, { ...s2, groupId: 'g' }], new Set(['g']))).toEqual([]);
+    expect(groupOffers([s1, { ...s2, title: 'Inferno II, lines 50-88' }], new Set())).toEqual([]);
+    expect(groupOffers([s1], new Set())).toEqual([]);
+    // different files or authors make different poems
+    expect(groupOffers([s1, { ...s2, provenance: { ...s2.provenance!, file: 'other.json' } }], new Set())).toEqual([]);
+    expect(groupOffers([s1, { ...s2, author: 'Someone' }], new Set())).toEqual([]);
+  });
+
+  it('offers sections made by hand too', () => {
+    const offers = groupOffers([poem('a', 2, { title: 'Lycidas, lines 1-2' }), poem('b', 2, { title: 'Lycidas, lines 3-4' })], new Set());
+    expect(offers.map((o) => o.title)).toEqual(['Lycidas']);
+  });
+
+  it('suggests the first section not passed yet, then the one passed longest ago', () => {
+    const a = poem('a', 1, { lastPassed: '2026-12-01' });
+    const b = poem('b', 1, { lastPassed: '2026-11-01' });
+    const c = poem('c', 1);
+    expect(nextSection([a, c, b])).toEqual({ poem: c, why: 'unpassed' });
+    expect(nextSection([a, b])).toEqual({ poem: b, why: 'oldest' });
+  });
+
+  it('sorts a group by its most neglected section', () => {
+    expect(oldestDate([poem('a', 1, { lastTested: '2026-12-01' }), poem('b', 1, { lastTested: '2026-11-01' })], 'lastTested')).toBe('2026-11-01');
+    expect(oldestDate([poem('a', 1, { lastTested: '2026-12-01' }), poem('b', 1)], 'lastTested')).toBe('');
+  });
+
+  it('says how far along the group is', () => {
+    expect(groupStatus([poem('a', 1), poem('b', 1)])).toBe('Never tested');
+    expect(groupStatus([poem('a', 1, { lastTested: '2026-12-01', lastPassed: '2026-12-01' }), poem('b', 1), poem('c', 1)])).toBe(
+      '1 of 3 sections passed',
+    );
+  });
+});

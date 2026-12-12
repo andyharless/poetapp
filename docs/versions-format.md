@@ -169,9 +169,9 @@ non-blank lines of the recommended base version, from 1, in increasing order; th
 optional and not used by the app yet.
 
 When you add the poem, Rhapsode fills in **Sections start at lines** from these, moved to match the text you
-chose (taking a reading that adds or removes lines shifts later starts). You can change them there. Each
-section is added as its own poem titled with its line numbers, such as "Inferno II, lines 1-42". Its page
-numbers lines from the section's first line, so they match the whole poem.
+chose (taking a reading that adds or removes lines shifts later starts). You can change them there. The poem
+is added as one poem in sections, each section practiced on its own and titled with its line numbers, such as
+"Inferno II, lines 1-42". A section's page numbers lines to match the whole poem.
 
 ## What the checker reports
 
