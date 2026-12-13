@@ -309,7 +309,7 @@ export async function versionsScreen(root: HTMLElement) {
     const text = h('textarea', { dir: 'auto', 'aria-label': 'Text' });
     text.value = initial;
     // Section starts from the file, moved to match the chosen text; you can change them.
-    const starts = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'Sections start at lines', placeholder: 'e.g. 1, 43, 88' });
+    const starts = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Sections start at lines', placeholder: 'e.g. 1, 43, 88' });
     starts.value = file.sections ? mapStarts(file.sections.map((x) => x.startLine), chosen).join(', ') : '';
 
     // The file's folder if you have one of that name, a new one if not; otherwise the folder being viewed.
