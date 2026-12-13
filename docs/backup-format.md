@@ -156,6 +156,8 @@ reader can hold in mind as a unit:
 2. Add each section as a poem, as above, with `groupId` set to the group's `id` and `groupOrder` to 1, 2, 3…
    in order. Give it any title; the app retitles it "Title, lines a-b" on import.
 
+The app can also split a poem that's already in it: **Make sections** on its page, which keeps the history.
+
 To group sections that are already poems, add the group and set `groupId` and `groupOrder` on them; their
 practice history stays. The easier way is in the app, which offers to group sections titled "Title, lines
 a-b".

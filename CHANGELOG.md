@@ -6,6 +6,17 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.16.0 — 2026-12-13
+
+- **Make sections** on any poem's page splits it into one poem in sections: list the lines where sections
+  start, as when adding from a versions file. Each line keeps its practice history, and the poem's past
+  run-throughs count for each section and become the whole poem's record.
+- **Edit** on a poem in sections now has the same **Sections start at lines** box. Change a number to move a
+  break, take one out to join two sections, or add one to split a section. A preview lists the sections it
+  will make. Lines keep their history wherever they go; a past run-through still counts for a section only if
+  it included every line the section has now, and otherwise counts as practice of the lines it asked.
+- On a section's page, the main button now reads **Practice this section**.
+
 ## 0.15.0 — 2026-12-12
 
 - **Practice whole poem** on a poem in sections runs through every line in order, with the usual cue running
