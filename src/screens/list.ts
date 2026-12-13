@@ -161,14 +161,14 @@ export async function listScreen(root: HTMLElement) {
     );
 
   const groupCard = (e: Entry) => {
-    const { sections } = e.group!;
+    const { group, sections } = e.group!;
     const lines = sections.reduce((n, p) => n + p.lines.length, 0);
     return h(
       'a',
       { class: 'card', href: `#/group/${e.id}` },
       h('div', { class: 'title' }, e.title),
       h('div', { class: 'muted' }, [e.author, choice === 'all' && e.folderId && folderNames.get(e.folderId)].filter(Boolean).join(' · ')),
-      h('div', { class: 'muted' }, `${sections.length} sections · ${lines} lines · ${groupStatus(sections)}`),
+      h('div', { class: 'muted' }, `${sections.length} sections · ${lines} lines · ${groupStatus(group, sections)}`),
       sort === 'stale' && h('div', { class: 'muted' }, e.lastTested ? `Least recently tested section: ${e.lastTested}` : 'A section was never tested'),
       sort === 'passed' && h('div', { class: 'muted' }, e.lastPassed ? `Least recently passed section: ${e.lastPassed}` : 'A section was never passed'),
     );

@@ -6,6 +6,18 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.15.0 — 2026-12-12
+
+- **Practice whole poem** on a poem in sections runs through every line in order, with the usual cue running
+  across the section breaks. The missed lines are reviewed at the end as usual, whichever section they're in.
+- A whole-poem run counts as a run-through of each section, so a clean run passes every section and adds to
+  its streak. The whole poem also keeps its own record, shown on its page: last tested, last passed and its
+  streak of clean whole-poem runs.
+- You can practice the whole poem at any time. While some sections haven't passed yet, its page
+  says how many.
+- Once every section has passed, the poem list shows the whole poem's record in place of "3 of 3 sections
+  passed".
+
 ## 0.14.0 — 2026-12-12
 
 - **Cues across section breaks.** When you practice a section after the first, its opening lines are cued by

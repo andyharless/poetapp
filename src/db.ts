@@ -99,6 +99,21 @@ export async function saveResult(poem: Poem, lineStats: LineStats[], attempt: At
   ]);
 }
 
+// Saves a whole-poem run-through: each section's result and the group's own record, all together.
+export async function saveGroupRun(group: Group, results: { poem: Poem; lineStats: LineStats[]; attempt: Attempt }[]) {
+  const d = await db();
+  const tx = d.transaction(['groups', 'poems', 'lineStats', 'attempts'], 'readwrite');
+  await Promise.all([
+    tx.objectStore('groups').put(group),
+    ...results.flatMap((r) => [
+      tx.objectStore('poems').put(r.poem),
+      ...r.lineStats.map((s) => tx.objectStore('lineStats').put(s)),
+      tx.objectStore('attempts').add(r.attempt),
+    ]),
+    tx.done,
+  ]);
+}
+
 export async function listFolders(): Promise<Folder[]> {
   return (await db()).getAll('folders');
 }

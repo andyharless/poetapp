@@ -60,6 +60,13 @@ export function checkBackup(data: unknown): Issue[] {
     if (g.folderId !== undefined && (typeof g.folderId !== 'string' || !folderIds.has(g.folderId))) {
       warn(`Group "${g.title}": folder "${String(g.folderId)}" isn't in "folders", so it will show as Unfiled.`);
     }
+    for (const key of ['lastTested', 'lastPassed'] as const) {
+      if (g[key] !== undefined && !isDate(g[key])) error(`Group "${g.title}": "${key}" must be a date like 2026-11-19.`);
+    }
+    for (const key of ['lastFirstPassMisses', 'passStreak'] as const) {
+      const v = g[key];
+      if (v !== undefined && !(Number.isInteger(v) && (v as number) >= 0)) error(`Group "${g.title}": "${key}" must be a whole number.`);
+    }
   }
   const places = new Map<string, Set<number>>(); // group id: the places its sections take
 
@@ -191,8 +198,13 @@ export function compareBackups(original: Backup, edited: Backup): Comparison {
   const oldGroups = new Map((original.groups ?? []).map((g) => [g.id, g]));
   for (const g of edited.groups ?? []) {
     const old = oldGroups.get(g.id);
-    if (!old) changes.push(`Add group "${g.title}" to ${folderName(g.folderId)}.`);
-    else {
+    if (!old) {
+      changes.push(`Add group "${g.title}" to ${folderName(g.folderId)}.`);
+      if (PROGRESS.some((k) => g[k] !== undefined)) warn(`New group "${g.title}" has practice-record fields; leave those out of new groups.`);
+    } else {
+      if (old.createdAt !== g.createdAt || PROGRESS.some((k) => old[k] !== g[k])) {
+        warn(`Practice-record fields of group "${g.title}" changed; the app maintains these, so leave them as exported.`);
+      }
       if (old.title !== g.title) changes.push(`Retitle group "${old.title}" as "${g.title}".`);
       if (old.author !== g.author) changes.push(`Change the author of group "${g.title}" from "${old.author}" to "${g.author}".`);
       if ((old.folderId ?? '') !== (g.folderId ?? '')) changes.push(`Move group "${g.title}" from ${folderName(old.folderId)} to ${folderName(g.folderId)}.`);

@@ -156,6 +156,20 @@ describe('groups in backups', () => {
     expect(messages(checkBackup(backup({ groups: [g] })), 'warning')).toEqual([`Group "g1" has no sections in "poems", so it won't show.`]);
   });
 
+  it('checks the whole poem’s record', () => {
+    const run = { ...g, lastTested: '2026-12-12', lastFirstPassMisses: 0, lastPassed: '2026-12-12', passStreak: 1 };
+    expect(checkBackup(backup({ groups: [run], poems: sections }))).toEqual([]);
+    expect(messages(checkBackup(backup({ groups: [{ ...run, lastTested: 'yesterday', passStreak: -1 }], poems: sections })), 'error')).toEqual([
+      'Group "Inferno II": "lastTested" must be a date like 2026-11-19.',
+      'Group "Inferno II": "passStreak" must be a whole number.',
+    ]);
+    const before = backup({ groups: [run], poems: sections });
+    const after = backup({ groups: [{ ...run, passStreak: 5 }], poems: sections });
+    expect(compareBackups(before, after).issues.map((i) => i.message)).toEqual([
+      'Practice-record fields of group "Inferno II" changed; the app maintains these, so leave them as exported.',
+    ]);
+  });
+
   it('lists group changes', () => {
     const original = backup({ poems: sections.map(({ groupId: _g, groupOrder: _o, ...p }) => p) });
     const edited = backup({ groups: [g], poems: sections });

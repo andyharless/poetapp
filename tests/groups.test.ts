@@ -9,10 +9,14 @@ import {
   oldestDate,
   parseSectionTitle,
   perSection,
+  recordRun,
   renumbered,
+  sectionRuns,
   sectionsOf,
   transitionLines,
+  unpassed,
 } from '../src/groups';
+import { applyResult } from '../src/session';
 import type { Group, Poem } from '../src/model';
 
 const poem = (id: string, n: number, over: Partial<Poem> = {}): Poem => ({
@@ -93,10 +97,41 @@ describe('groups', () => {
   });
 
   it('says how far along the group is', () => {
-    expect(groupStatus([poem('a', 1), poem('b', 1)])).toBe('Never tested');
-    expect(groupStatus([poem('a', 1, { lastTested: '2026-12-01', lastPassed: '2026-12-01' }), poem('b', 1), poem('c', 1)])).toBe(
-      '1 of 3 sections passed',
+    const passed = { lastTested: '2026-12-01', lastPassed: '2026-12-01' };
+    expect(groupStatus(group, [poem('a', 1), poem('b', 1)])).toBe('Never tested');
+    expect(groupStatus(group, [poem('a', 1, passed), poem('b', 1), poem('c', 1)])).toBe('1 of 3 sections passed');
+    expect(groupStatus(group, [poem('a', 1, passed), poem('b', 1, passed)])).toBe('every section passed');
+    expect(groupStatus({ ...group, lastTested: '2026-12-02', lastPassed: '2026-12-02', passStreak: 2 }, [poem('a', 1, passed)])).toBe(
+      'whole poem passed, 2 in a row',
     );
+    expect(groupStatus({ ...group, lastTested: '2026-12-03', lastPassed: '2026-12-02', passStreak: 0 }, [poem('a', 1, passed)])).toBe(
+      'whole poem last passed 2026-12-02',
+    );
+    expect(unpassed([poem('a', 1, passed), poem('b', 1)]).map((p) => p.id)).toEqual(['b']);
+  });
+
+  it('keeps the whole poem’s own record', () => {
+    const clean = recordRun(group, 0, '2026-12-12');
+    expect(clean).toMatchObject({ lastTested: '2026-12-12', lastFirstPassMisses: 0, lastPassed: '2026-12-12', passStreak: 1 });
+    expect(recordRun(clean, 0, '2026-12-13').passStreak).toBe(2);
+    expect(recordRun(clean, 3, '2026-12-13')).toMatchObject({ lastTested: '2026-12-13', lastFirstPassMisses: 3, lastPassed: '2026-12-12', passStreak: 0 });
+  });
+
+  it('counts a whole-poem run as a run-through of each section', () => {
+    const sections = [poem('a', 3), poem('b', 2, { passStreak: 4, lastPassed: '2026-12-01' })];
+    const { starts } = combine(sections);
+    // line 2 of the whole poem is in section a; section b is clean
+    const runs = sectionRuns(sections, starts, [1]);
+    expect(runs.map((r) => [r.lines, r.firstPassMisses])).toEqual([
+      [[0, 1, 2], [1]],
+      [[0, 1], []],
+    ]);
+    const a = applyResult(sections[0], runs[0], [], '2026-12-12', false);
+    const b = applyResult(sections[1], runs[1], [], '2026-12-12', false);
+    expect(a.poem).toMatchObject({ lastTested: '2026-12-12', lastFirstPassMisses: 1, passStreak: 0 });
+    expect(a.attempt.lines).toBeUndefined();
+    expect(b.poem).toMatchObject({ lastTested: '2026-12-12', lastPassed: '2026-12-12', passStreak: 5 });
+    expect(b.lineStats.map((st) => st.lastOutcome)).toEqual(['hit', 'hit']);
   });
 
   it('joins the sections into one text', () => {
