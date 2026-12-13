@@ -6,6 +6,11 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.16.1 — 2026-12-13
+
+- **Sections start at lines** now opens the full keyboard on iPhone, so you can type commas between the
+  numbers and make any number of sections. (The number pad had no comma.)
+
 ## 0.16.0 — 2026-12-13
 
 - **Make sections** on any poem's page splits it into one poem in sections: list the lines where sections

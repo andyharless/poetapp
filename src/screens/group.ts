@@ -299,7 +299,7 @@ export async function makeSectionsScreen(root: HTMLElement, poemId: string) {
 // The "Sections start at lines" box and its preview of the sections it makes, for a text of `lines` whose
 // sections start now at `current` (from 0). starts() gives the new starts, from 0, or what's wrong.
 function sectionsField(lines: string[], current: number[], count: number, title: () => string) {
-  const input = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'Sections start at lines', placeholder: 'e.g. 1, 43, 88' });
+  const input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Sections start at lines', placeholder: 'e.g. 1, 43, 88' });
   input.value = current.map((s) => s + 1).join(', ');
   const preview = h('div');
   const starts = (): number[] | string => {
