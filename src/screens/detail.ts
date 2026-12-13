@@ -100,7 +100,7 @@ export async function detailScreen(root: HTMLElement, id: string) {
     h(
       'div',
       { class: 'row', style: 'margin:16px 0 8px' },
-      h('a', { class: 'btn primary big', href: `#/practice/${id}` }, 'Practice whole poem'),
+      h('a', { class: 'btn primary big', href: `#/practice/${id}` }, group ? 'Practice this section' : 'Practice whole poem'),
     ),
     runMisses.length > 0
       ? practiceButton('run', `Practice ${plural(runMisses.length)} missed on last run-through`)
@@ -115,6 +115,7 @@ export async function detailScreen(root: HTMLElement, id: string) {
       { class: 'row', style: 'margin-top:32px' },
       // a poem that looks like one section of a longer one can be grouped with the others
       !group && (poem.provenance?.section || parseSectionTitle(poem.title)) && h('a', { class: 'btn', href: `#/makegroup/${id}` }, 'Make group'),
+      !group && poem.lines.length > 1 && h('a', { class: 'btn', href: `#/sections/${id}` }, 'Make sections'),
       h(
         'button',
         {

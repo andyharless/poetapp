@@ -2,7 +2,7 @@ import './style.css';
 import { requestPersistence } from './db';
 import { addScreen } from './screens/add';
 import { detailScreen } from './screens/detail';
-import { groupEditScreen, groupScreen, makeGroupScreen } from './screens/group';
+import { groupEditScreen, groupScreen, makeGroupScreen, makeSectionsScreen } from './screens/group';
 import { listScreen } from './screens/list';
 import { practiceScreen, transitionsScreen, wholePoemScreen } from './screens/practice';
 import { versionsScreen } from './screens/versions';
@@ -23,6 +23,7 @@ async function route() {
     else if (page === 'group' && id && mode === 'practice') await wholePoemScreen(root, id);
     else if (page === 'group' && id) await groupScreen(root, id);
     else if (page === 'makegroup' && id) await makeGroupScreen(root, id);
+    else if (page === 'sections' && id) await makeSectionsScreen(root, id);
     else if (page === 'practice' && id) await practiceScreen(root, id, mode === 'run' || mode === 'missed' ? mode : 'whole');
     else await listScreen(root);
   } catch (e) {

@@ -44,6 +44,8 @@ and there is no account or server: your poems and practice history are stored on
   can be grouped with one tap, keeping their history. **Practice transitions** drills the first lines of each
   section, cued by the end of the one before, and **Practice whole poem** runs through every section in order;
   a clean whole-poem run passes every section.
+  **Make sections** splits any poem the same way, and the whole poem's **Edit** moves, joins or splits
+  sections; lines keep their history.
 - **Duplicate a poem** from its page, for example to make a section of it by hand. The copy has no practice
   records. Adding a poem with the same title and author as another asks you first.
 - **Back up.** **Export backup** (at the top of the poem list) saves everything to a JSON file, and **Import
@@ -137,6 +139,7 @@ Built with Vite, TypeScript (no framework), IndexedDB via `idb`, and `vite-plugi
 | `src/typography.ts` | The table of typographic characters made plain before comparing versions |
 | `src/sections.ts` | Splitting a poem into sections titled with their line numbers (no DOM) |
 | `src/groups.ts` | Poems in sections: order, line numbers, titles, what to practice next, grouping offers (no DOM) |
+| `src/reshape.ts` | Making and reshaping sections, moving each line's history with it (no DOM) |
 | `tools/versions-check.ts` | Checks a versions file and summarizes it (no DOM) |
 | `tools/check-versions.ts` | Command-line wrapper: `npm run check-versions` |
 | `skills/poem-versions/` | Instructions for an AI gathering versions of a poem |

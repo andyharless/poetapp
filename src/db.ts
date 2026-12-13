@@ -1,7 +1,8 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from 'idb';
 import { renumbered, sectionsOf } from './groups';
-import type { Attempt, Backup, Folder, Group, LineStats, Poem } from './model';
+import { newId, type Attempt, type Backup, type Folder, type Group, type LineStats, type Poem } from './model';
 import { remapAttempt, remapLineStats } from './remap';
+import { reshape } from './reshape';
 import { lastPassDate, passStreak } from './session';
 
 interface PoetDB extends DBSchema {
@@ -166,6 +167,39 @@ export async function saveGroup(group: Group, sections: Poem[]) {
   for (const p of renumbered(group, sections)) await tx.objectStore('poems').put(p);
   await tx.objectStore('groups').put(group);
   await tx.done;
+}
+
+// Gives a group new sections, starting at `starts` (lines of the whole poem, from 0, beginning with 0) and
+// saves the group. `sections` are its sections now, in order: for a poem being made into sections, just that
+// poem. Lines take their history with them (src/reshape.ts). Returns the poems' ids in their new order.
+export async function reshapeSections(group: Group, sections: Poem[], starts: number[]): Promise<string[]> {
+  const old = await Promise.all(sections.map(async (poem) => ({ poem, lineStats: await getLineStats(poem.id), attempts: await getAttempts(poem.id) })));
+  const r = reshape(old, starts, newId);
+  const d = await db();
+  const tx = d.transaction(['groups', 'poems', 'lineStats', 'attempts'], 'readwrite');
+  const stats = tx.objectStore('lineStats');
+  const attempts = tx.objectStore('attempts');
+  // the old history of every poem that changed or went, then the new history of every section that changed
+  const stale = [...r.removed, ...r.sections.filter((x) => x.changed).map((x) => x.poem.id)];
+  for (const id of new Set(stale)) {
+    for await (const c of stats.index('byPoem').iterate(id)) await c.delete();
+    for await (const c of attempts.index('byPoem').iterate(id)) await c.delete();
+  }
+  for (const id of r.removed) await tx.objectStore('poems').delete(id);
+  for (const x of r.sections.filter((x) => x.changed)) {
+    for (const st of x.lineStats) await stats.put(st);
+    for (const a of x.attempts) await attempts.add(a);
+  }
+  // every section renumbered and retitled; renumbered leaves out those already right, so put the changed ones too
+  const poems = r.sections.map((x) => x.poem);
+  const fixed = new Map(renumbered(group, poems).map((p) => [p.id, p]));
+  for (const [i, x] of r.sections.entries()) {
+    const p = fixed.get(x.poem.id) ?? (x.changed ? poems[i] : undefined);
+    if (p) await tx.objectStore('poems').put(p);
+  }
+  await tx.objectStore('groups').put(group);
+  await tx.done;
+  return poems.map((p) => p.id);
 }
 
 // Takes the group's id off its poems, except those in `keep`.
