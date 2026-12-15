@@ -14,7 +14,7 @@ export interface DrillOptions {
   // What comes before a line's cue lines: the title, or the end of the previous section, dimmed.
   lead: (line: number) => { title?: string; previous?: string[] };
   cue: (line: number) => number[]; // the lines shown as its cue
-  number: (line: number) => number; // a line's number, from 1, in the list of misses
+  number: (line: number) => string; // a line's number, such as "23" or "23b", in the list of misses
   // Saved as soon as the first pass ends, since the review that follows doesn't change the results.
   save: (s: Session) => Promise<void>;
   // When you quit partway through the first pass: what could be kept, if anything, and how to keep it.

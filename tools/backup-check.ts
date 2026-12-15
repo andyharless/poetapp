@@ -57,6 +57,9 @@ export function checkBackup(data: unknown): Issue[] {
     groupIds.add(g.id);
     if (typeof g.author !== 'string') error(`Group "${g.title}": "author" must be a string (it may be empty).`);
     if (!isDate(g.createdAt)) error(`Group "${g.title}": "createdAt" must be a date like 2026-11-19.`);
+    if (g.firstLine !== undefined && !(Number.isInteger(g.firstLine) && (g.firstLine as number) >= 1)) {
+      error(`Group "${g.title}": "firstLine" must be a whole number from 1.`);
+    }
     if (g.folderId !== undefined && (typeof g.folderId !== 'string' || !folderIds.has(g.folderId))) {
       warn(`Group "${g.title}": folder "${String(g.folderId)}" isn't in "folders", so it will show as Unfiled.`);
     }
@@ -106,6 +109,19 @@ export function checkBackup(data: unknown): Issue[] {
       error(`${name}: "breakBefore" must be an array of ${lines.length} true/false values, one per line.`);
     } else if (bb[0]) {
       warn(`${name}: "breakBefore" for the first line should be false.`);
+    }
+    const co = p.continues;
+    if (co !== undefined) {
+      if (!Array.isArray(co) || co.length !== lines.length || co.some((b) => typeof b !== 'boolean')) {
+        error(`${name}: "continues" must be an array of ${lines.length} true/false values, one per line.`);
+      } else if (co[0] && p.groupId === undefined) {
+        warn(`${name}: "continues" for the first line should be false.`);
+      } else if (Array.isArray(bb) && co.some((c, j) => c && bb[j])) {
+        warn(`${name}: a line marked in "continues" also has a stanza break before it; the app shows the break but numbers it as part of the line before.`);
+      }
+    }
+    if (p.firstLine !== undefined && !(Number.isInteger(p.firstLine) && (p.firstLine as number) >= 1)) {
+      error(`${name}: "firstLine" must be a whole number from 1.`);
     }
 
     if (p.folderId !== undefined) {

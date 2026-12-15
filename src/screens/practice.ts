@@ -1,6 +1,7 @@
 import { getAttempts, getGroup, getLineStats, getPoem, listPoems, saveGroupRun, saveResult } from '../db';
-import { BREAK_CUE_LINES, combine, finishedSections, lineRanges, locate, perSection, recordRun, sectionRuns, sectionsOf, transitionLines } from '../groups';
+import { BREAK_CUE_LINES, combine, finishedSections, locate, poemLabels, sectionLabels, perSection, recordRun, sectionRuns, sectionsOf, transitionLines } from '../groups';
 import { today } from '../model';
+import { labelText, labels, lineName } from '../numbering';
 import { allLines, applyResult, createSession, cueLines, lastRunMisses, recentlyMissed, type Session } from '../session';
 import { drill } from './drill';
 
@@ -32,7 +33,9 @@ export async function practiceScreen(root: HTMLElement, id: string, mode: Practi
   const sections = group ? sectionsOf(group.id, await listPoems()) : [];
   const place = sections.findIndex((p) => p.id === id);
   const previous = place > 0 ? sections[place - 1].lines.slice(-BREAK_CUE_LINES) : undefined;
-  const first = place >= 0 ? lineRanges(sections)[place].first : 1;
+  const labels = group && place >= 0 ? sectionLabels(sections, group.firstLine)[place] : poemLabels(poem);
+  // "Line 5 of 50" while numbers and places agree; otherwise the line's own number and how far you are
+  const plain = labels.every((l, i) => l.n === i + 1);
 
   drill(root, {
     heading: poem.title,
@@ -42,12 +45,16 @@ export async function practiceScreen(root: HTMLElement, id: string, mode: Practi
     back: `#/poem/${id}`,
     what: (n) => (missedOnly ? `previously missed line${n === 1 ? '' : 's'}` : 'lines'),
     banner: (line, s) =>
-      missedOnly ? `Missed line ${s.pos + 1} of ${s.lines.length} (line ${line + 1})` : `Line ${line + 1} of ${poem.lines.length}`,
+      missedOnly
+        ? `Missed line ${s.pos + 1} of ${s.lines.length} (${lineName(labels[line]).toLowerCase()})`
+        : plain
+          ? `Line ${line + 1} of ${poem.lines.length}`
+          : `${lineName(labels[line])} · ${line + 1} of ${poem.lines.length}`,
     cue: cueLines,
     // near the start, the title (or the previous section's end) comes before the cue lines
     lead: (line) =>
       cueLines(line).length < line ? {} : previous ? { previous } : { title: `${poem.title}${poem.author ? ` — ${poem.author}` : ''}` },
-    number: (line) => first + line,
+    number: (line) => labelText(labels[line]),
     save: async (s) => {
       const r = applyResult(poem, s, await getLineStats(id), today());
       await saveResult(r.poem, r.lineStats, r.attempt);
@@ -68,6 +75,7 @@ export async function transitionsScreen(root: HTMLElement, groupId: string) {
   }
   const text = combine(sections);
   const at = (line: number) => locate(text.starts, line);
+  const all = labels(text.lines.length, { continues: text.continues, firstLine: group.firstLine });
   // cue lines come from the line's own section; the previous section's end comes before them
   const cue = (line: number) => cueLines(at(line).line).map((i) => text.starts[at(line).section] + i);
 
@@ -91,10 +99,10 @@ export async function transitionsScreen(root: HTMLElement, groupId: string) {
     asked,
     back: `#/group/${groupId}`,
     what: (n) => `line${n === 1 ? '' : 's'} after a section break`,
-    banner: (line) => `Section ${at(line).section + 1} of ${sections.length}, line ${line + 1}`,
+    banner: (line) => `Section ${at(line).section + 1} of ${sections.length}, ${lineName(all[line]).toLowerCase()}`,
     cue,
     lead: (line) => ({ previous: sections[at(line).section - 1].lines.slice(-BREAK_CUE_LINES) }),
-    number: (line) => line + 1,
+    number: (line) => labelText(all[line]),
     save,
   });
 }
@@ -111,6 +119,8 @@ export async function wholePoemScreen(root: HTMLElement, groupId: string) {
     return;
   }
   const at = (line: number) => locate(text.starts, line);
+  const all = labels(text.lines.length, { continues: text.continues, firstLine: group.firstLine });
+  const plain = all.every((l, i) => l.n === i + 1);
 
   const save = async (s: Session) => {
     const date = today();
@@ -146,10 +156,13 @@ export async function wholePoemScreen(root: HTMLElement, groupId: string) {
     asked: allLines(text.lines.length),
     back: `#/group/${groupId}`,
     what: () => 'lines',
-    banner: (line) => `Line ${line + 1} of ${text.lines.length} · section ${at(line).section + 1} of ${sections.length}`,
+    banner: (line) =>
+      `${plain ? `Line ${line + 1} of ${text.lines.length}` : `${lineName(all[line])} · ${line + 1} of ${text.lines.length}`} · section ${
+        at(line).section + 1
+      } of ${sections.length}`,
     cue: cueLines,
     lead: (line) => (cueLines(line).length < line ? {} : { title: `${group.title}${group.author ? ` — ${group.author}` : ''}` }),
-    number: (line) => line + 1,
+    number: (line) => labelText(all[line]),
     save,
     stopEarly,
   });

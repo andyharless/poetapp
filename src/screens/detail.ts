@@ -1,8 +1,10 @@
 import { deletePoem, getAttempts, getGroup, getLineStats, getPoem, listFolders, listPoems, savePoem } from '../db';
-import { lineRanges, parseSectionTitle, sectionsOf } from '../groups';
-import { newId, today } from '../model';
+import { firstLineOf, parseSectionTitle, poemLabels, sectionLabels, sectionsOf } from '../groups';
+import { hasParts, linesText, poemLineCount } from '../numbering';
+import { newId, today, type Poem } from '../model';
 import { h, mount } from '../dom';
 import { lastRunMisses, recentlyMissed, streakText } from '../session';
+import { pairAsHalves } from './group';
 import { provenanceView } from './sources';
 
 export async function detailScreen(root: HTMLElement, id: string) {
@@ -16,7 +18,9 @@ export async function detailScreen(root: HTMLElement, id: string) {
   const group = poem.groupId ? await getGroup(poem.groupId) : undefined;
   const sections = group ? sectionsOf(group.id, await listPoems()) : [];
   const place = sections.findIndex((p) => p.id === id);
-  const range = group ? lineRanges(sections)[place] : undefined;
+  const labels = group ? sectionLabels(sections, group.firstLine)[place] : poemLabels(poem);
+  const poemLines = poemLineCount(poem.lines.length, poem.continues);
+  const halves = hasParts(poem.continues);
   const allStats = await getLineStats(id);
   const stats = new Map(allStats.map((s) => [s.lineIndex, s]));
   const recent = new Set(recentlyMissed(poem, allStats));
@@ -27,18 +31,18 @@ export async function detailScreen(root: HTMLElement, id: string) {
   const practiceButton = (mode: string, label: string) =>
     h('div', { class: 'row', style: 'margin-bottom:8px' }, h('a', { class: 'btn big', href: `#/practice/${id}/${mode}` }, label));
 
-  // Line numbers, every fifth; a section counts on from the poem it was split from.
-  const firstLine = range?.first ?? poem.provenance?.section?.first ?? 1;
+  // Line numbers from the poem, every fifth; a later part of a line is indented under it, with no number.
   const lines = poem.lines.flatMap((line, i) => {
     const st = stats.get(i);
     const count = st && st.testCount > 0 ? `${st.missCount}/${st.testCount}` : '';
-    const n = firstLine + i;
+    const { n, part } = labels[i];
+    const cls = ['poem-line', recent.has(i) && 'recent', part > 0 && 'part'].filter(Boolean).join(' ');
     return [
       poem.breakBefore[i] && h('div', { class: 'stanza-gap' }),
       h(
         'div',
-        { class: recent.has(i) ? 'poem-line recent' : 'poem-line' },
-        h('span', { class: 'num' }, n % 5 === 0 || i === 0 ? String(n) : ''),
+        { class: cls },
+        h('span', { class: 'num' }, part === 0 && (n % 5 === 0 || i === 0) ? String(n) : ''),
         h('span', { class: 'text', dir: 'auto' }, line),
         h('span', { class: st && st.missCount > 0 ? 'count hot' : 'count', title: 'first-pass misses / tests' }, count),
       ),
@@ -60,7 +64,9 @@ export async function detailScreen(root: HTMLElement, id: string) {
             onclick: async () => {
               // A copy to edit, such as to make a section of the poem; practice records aren't copied.
               const { lastTested: _t, lastFirstPassMisses: _m, lastPassed: _p, passStreak: _s, groupId: _g, groupOrder: _o, ...rest } = poem;
-              const copy = { ...rest, id: newId(), title: `${poem.title} (copy)`, createdAt: today() };
+              const copy: Poem = { ...rest, id: newId(), title: `${poem.title} (copy)`, createdAt: today() };
+              // a section's copy keeps the numbers it has in the whole poem
+              if (labels[0] && labels[0].n !== firstLineOf(copy)) copy.firstLine = labels[0].n;
               await savePoem(copy);
               location.hash = `#/edit/${copy.id}`;
             },
@@ -85,8 +91,8 @@ export async function detailScreen(root: HTMLElement, id: string) {
       'div',
       { class: 'muted' },
       poem.lastTested
-        ? `Last tested ${poem.lastTested} · ${poem.lastFirstPassMisses} of ${poem.lines.length} lines missed on first run-through`
-        : `Never tested · ${poem.lines.length} lines`,
+        ? `Last tested ${poem.lastTested} · ${poem.lastFirstPassMisses} of ${poem.lines.length} ${halves ? 'practice ' : ''}lines missed on first run-through`
+        : `Never tested · ${linesText(poemLines, poem.lines.length)}`,
     ),
     poem.lastTested
       ? h(
@@ -116,6 +122,8 @@ export async function detailScreen(root: HTMLElement, id: string) {
       // a poem that looks like one section of a longer one can be grouped with the others
       !group && (poem.provenance?.section || parseSectionTitle(poem.title)) && h('a', { class: 'btn', href: `#/makegroup/${id}` }, 'Make group'),
       !group && poem.lines.length > 1 && h('a', { class: 'btn', href: `#/sections/${id}` }, 'Make sections'),
+      // for lines divided by hand into halves, one per line, before bars existed
+      !group && !halves && poem.lines.length > 1 && h('button', { onclick: async () => (await pairAsHalves(undefined, [poem])) && void detailScreen(root, id) }, 'Pair lines as halves'),
       h(
         'button',
         {

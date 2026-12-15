@@ -6,6 +6,25 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.18.0 — 2026-12-15
+
+- **Learn a long line in halves.** In a poem's text, put a bar where a long line divides:
+  `first half | second half`. You practice each half on its own, but both share the line's number. On the
+  poem's page the second half is indented under the first, the practice banner says "Line 23, second half",
+  and the list of misses shows "23b". **Edit** shows the line back with its bar.
+- **Line numbers follow the poem.** Section titles, the poem's page, the practice banners and the list of
+  misses now count lines of the poem, so a divided line counts once. Counts of what you practiced, such as
+  "3 of 100 lines missed", still count each half.
+- **Start the numbers at any line.** **First line number** on a poem's **Edit**, or on the whole poem's
+  **Edit** for a poem in sections, numbers a passage from where it starts, such as line 390. Section titles
+  follow. The offer to group older sections now also finds passages that don't start at line 1.
+- **Pair lines as halves.** For a poem whose long lines you divided by hand, one half per line, this button on
+  its page (or on the whole poem's page, for a poem in sections) pairs every two lines as the halves of one
+  line. Each half keeps its practice history.
+- **Sections start at lines** takes the poem's own line numbers, and a section always starts at the beginning
+  of a line, never between its halves.
+- Ungrouping a poem in sections keeps each section's line numbers, and so does duplicating a section.
+
 ## 0.17.0 — 2026-12-15
 
 - **Stop a whole-poem run partway.** On a poem in sections, **Quit** during **Practice whole poem** now asks

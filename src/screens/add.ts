@@ -1,9 +1,11 @@
 import { getGroup, getPoem, listFolders, listPoems, renumberGroup, savePoem, updatePoem } from '../db';
 import { h, mount } from '../dom';
 import { byName } from '../folders';
-import { findDuplicate, newId, today } from '../model';
+import { firstLineOf } from '../groups';
+import { findDuplicate, newId, today, type Poem, type Provenance } from '../model';
 import { formatText, parseText } from '../parse';
 import { lineMapping } from '../remap';
+import { firstLineField } from './group';
 import { openVersionsFile } from './versions';
 
 // Adds a new poem, or edits an existing one when `id` is given.
@@ -64,10 +66,15 @@ export async function addScreen(root: HTMLElement, id?: string) {
     },
   });
 
+  // where the numbers start, for a poem that isn't a section (a section's follow its group's)
+  const first = firstLineField(existing ? firstLineOf(existing) : 1);
+
   const save = async () => {
-    const { lines, breakBefore } = parseText(text.value);
+    const { lines, breakBefore, continues } = parseText(text.value);
     if (!title.value.trim()) return void (error.textContent = 'Please enter a title.');
     if (lines.length === 0) return void (error.textContent = 'The poem text is empty.');
+    const firstLine = group ? existing?.firstLine : first.number();
+    if (typeof firstLine === 'string') return void (error.textContent = firstLine);
     const twin = !group && findDuplicate(await listPoems(), title.value, author.value, existing?.id);
     if (twin && !confirm(`You already have “${twin.title}”${twin.author ? ` by ${twin.author}` : ''}. Save another poem with the same title?`)) return;
     const fields = {
@@ -77,15 +84,22 @@ export async function addScreen(root: HTMLElement, id?: string) {
       lines,
       breakBefore,
     };
+    // Only the marks are stored: no halves and a start at 1 leave the poem as it was before numbering.
+    const numbering = (p: Poem, from: Provenance | undefined): Poem => {
+      const out: Poem = { ...p, continues, firstLine };
+      if (!continues) delete out.continues;
+      if (firstLine === (from?.section?.first ?? 1)) delete out.firstLine;
+      return out;
+    };
     if (existing) {
       const changed = existing.lines.join('\n') !== lines.join('\n');
-      // Once the text changes, its line numbers no longer match the section it came from.
+      // Once the text changes, it is no longer just the section it came from; its numbers stay as they were.
       const provenance = existing.provenance && changed ? { ...existing.provenance, section: undefined, edited: true } : existing.provenance;
-      await updatePoem({ ...existing, ...fields, provenance }, lineMapping(existing.lines, lines));
+      await updatePoem(numbering({ ...existing, ...fields, provenance }, provenance), lineMapping(existing.lines, lines));
       // later sections' line numbers, and so their titles, may have changed
       if (group) await renumberGroup(group.id);
     } else {
-      await savePoem({ id: newId(), ...fields, createdAt: today() });
+      await savePoem(numbering({ id: newId(), ...fields, createdAt: today() }, undefined));
     }
     location.hash = back;
   };
@@ -108,9 +122,11 @@ export async function addScreen(root: HTMLElement, id?: string) {
     !group && folders.length > 0 && folder,
     h('label', {}, 'Text'),
     text,
+    h('div', { class: 'muted' }, 'To learn a long line in halves, put a | where it divides: first half | second half. Both halves share the line’s number.'),
     existing
       ? h('div', { class: 'muted' }, 'Practice history stays with lines that are unchanged or edited in place.')
       : null,
+    ...(group ? [] : first.view),
     h('label', {}, existing ? 'Or replace with a .txt file' : 'Or load from a .txt file'),
     file,
     !existing && h('label', {}, 'Or open a versions file'),

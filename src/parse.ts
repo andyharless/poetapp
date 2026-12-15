@@ -1,28 +1,43 @@
 export interface ParsedText {
   lines: string[];
   breakBefore: boolean[];
+  continues?: boolean[]; // parallel to lines: the line is a later part of the line before (src/numbering.ts)
 }
 
-// Blank lines are stanza breaks: kept for display, never quizzed.
+// Blank lines are stanza breaks: kept for display, never quizzed. A bar divides a long line into parts that
+// are practiced one at a time but numbered as one line: "first half | second half".
 export function parseText(text: string): ParsedText {
   const lines: string[] = [];
   const breakBefore: boolean[] = [];
+  const continues: boolean[] = [];
   let pendingBreak = false;
 
-  for (const raw of text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)) {
-    const line = raw.trim();
-    if (line === '') {
-      pendingBreak = lines.length > 0;
+  for (const raw of text.replace(/^﻿/, '').split(/\r\n|\r|\n/)) {
+    const parts = raw
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length === 0) {
+      if (raw.trim() === '') pendingBreak = lines.length > 0;
       continue;
     }
-    lines.push(line);
-    breakBefore.push(pendingBreak);
+    for (const [k, line] of parts.entries()) {
+      lines.push(line);
+      breakBefore.push(k === 0 && pendingBreak);
+      continues.push(k > 0);
+    }
     pendingBreak = false;
   }
-  return { lines, breakBefore };
+  return continues.some(Boolean) ? { lines, breakBefore, continues } : { lines, breakBefore };
 }
 
-// Inverse of parseText, for editing: one line per line, a blank line before each stanza.
-export function formatText({ lines, breakBefore }: ParsedText): string {
-  return lines.map((line, i) => (breakBefore[i] ? `\n${line}` : line)).join('\n');
+// Inverse of parseText, for editing: one poem line per line, its parts joined by bars, a blank line before
+// each stanza.
+export function formatText({ lines, breakBefore, continues }: ParsedText): string {
+  let out = '';
+  for (const [i, line] of lines.entries()) {
+    if (i > 0 && continues?.[i]) out += ` | ${line}`;
+    else out += (i > 0 ? '\n' : '') + (breakBefore[i] ? `\n${line}` : line);
+  }
+  return out;
 }

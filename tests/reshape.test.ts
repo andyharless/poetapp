@@ -114,4 +114,13 @@ describe('reshape', () => {
     expect(say(1, 2)).toBe('1 section becomes 2.');
     expect(say(3, 2)).toBe('3 sections become 2.');
   });
+
+  it('keeps each line’s division marks where it lands', () => {
+    const x = poem('x', 4, { continues: [false, true, false, true], breakBefore: [false, false, false, false] });
+    const y = poem('y', 2, { breakBefore: [false, false] });
+    const r = reshape([history(x), history(y)], [0, 2], ids);
+    expect(r.sections.map((s) => s.poem.continues)).toEqual([[false, true], [false, true, false, false]]);
+    const whole = reshape([history(y), history(poem('z', 1, { breakBefore: [false] }))], [0], ids);
+    expect('continues' in whole.sections[0].poem).toBe(false);
+  });
 });

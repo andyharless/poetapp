@@ -79,6 +79,7 @@ A long poem kept in sections is a group. Each section is a poem in `poems` with 
 | `title` | string | Required, not empty: the whole poem's title, such as "Inferno II". |
 | `author` | string | May be `""`. |
 | `folderId` | string | Optional, as for poems. |
+| `firstLine` | number | Optional: the number of the first section's first line, for a passage that doesn't start at line 1, such as `390`. Leave it out for 1. |
 | `createdAt` | string | Date added, `YYYY-MM-DD`. |
 | `provenance` | object | Optional: where the whole text came from, as for poems but without `section`. Leave it as exported. |
 | `lastTested`, `lastFirstPassMisses`, `lastPassed`, `passStreak` | string, number | Optional: the whole poem's own record, from whole-poem run-throughs, kept like a poem's. The app maintains these; leave them as exported and leave them out of new groups. |
@@ -87,7 +88,7 @@ A whole-poem run-through also counts as a run-through of each section, so it upd
 line history and attempts as well.
 
 The app keeps each section's title ("Inferno II, lines 1-42"), author and folder in step with its group, and
-works out its line numbers from the sections before it. Import does this too, so change the group, not its
+works out its line numbers from the sections before it, starting at the group's `firstLine`. Import does this too, so change the group, not its
 sections.
 
 ### Poems
@@ -99,6 +100,8 @@ sections.
 | `author` | string | May be `""`. |
 | `lines` | string[] | One entry per line to memorize, in order. No empty entries, no line breaks inside one. |
 | `breakBefore` | boolean[] | Same length as `lines`. `true` where a stanza break (a blank line) comes before that line. The first entry is `false`. |
+| `continues` | boolean[] | Optional, same length as `lines`. `true` where that entry is a later part of the line before it, such as the second half of a long line that is memorized in halves; it shares that line's number. The first entry is `false`. Leave it out when no line is divided. |
+| `firstLine` | number | Optional: the number of the first line, for a passage that doesn't start at line 1, such as `390`. Leave it out for 1. A section in a group ignores it; its numbers follow the group's. |
 | `createdAt` | string | Date added, `YYYY-MM-DD`. |
 | `folderId` | string | Optional. The `id` of a folder in `folders`; leave it out for Unfiled. |
 | `lastTested`, `lastPassed` | string | Practice records kept by the app. Leave them as exported; leave them out of new poems. |
@@ -138,6 +141,10 @@ What immortal hand or eye,
 
 becomes `"lines": ["Tyger Tyger, burning bright,", "In the forests of the night;", "What immortal hand or
 eye,"]` and `"breakBefore": [false, false, true]`.
+
+To memorize a long line in parts, give each part its own entry in `lines` and mark every part after the first
+with `true` in `continues`. In the app's text box the same line is written with a bar: `first half | second
+half`.
 
 **Rename a poem or fix its author.** Change `title` or `author`. This is safe even for practiced poems.
 

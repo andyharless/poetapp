@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   combine,
   finishedSections,
+  firstLineOf,
   groupOffers,
   groupStatus,
   lineRanges,
@@ -10,8 +11,10 @@ import {
   oldestDate,
   parseSectionTitle,
   perSection,
+  poemLabels,
   recordRun,
   renumbered,
+  sectionLabels,
   sectionRuns,
   sectionsOf,
   transitionLines,
@@ -33,6 +36,24 @@ const poem = (id: string, n: number, over: Partial<Poem> = {}): Poem => ({
 const group: Group = { id: 'g', title: 'Inferno II', author: 'Dante Alighieri', folderId: 'f', createdAt: '2026-12-07' };
 
 describe('groups', () => {
+  it('numbers sections from the group’s first line, counting a divided line once', () => {
+    const halves = poem('a', 4, { continues: [false, true, false, true] });
+    expect(lineRanges([halves, poem('b', 2)], 390)).toEqual([
+      { first: 390, last: 391 },
+      { first: 392, last: 393 },
+    ]);
+    expect(sectionLabels([halves, poem('b', 1)])[1].map((l) => l.n)).toEqual([3]);
+    expect(renumbered({ ...group, firstLine: 390 }, [halves]).map((p) => p.title)).toEqual(['Inferno II, lines 390-391']);
+    expect(combine([halves, poem('b', 1)]).continues).toEqual([false, true, false, true, false]);
+  });
+
+  it('numbers an ungrouped poem from its own first line or the section it came from', () => {
+    expect(firstLineOf(poem('a', 1))).toBe(1);
+    expect(firstLineOf(poem('a', 1, { firstLine: 7 }))).toBe(7);
+    const p = poem('a', 2, { provenance: { added: '2026-12-01', base: 'x', versions: [], section: { first: 43, last: 44 } } });
+    expect(poemLabels(p).map((l) => l.n)).toEqual([43, 44]);
+  });
+
   it('lists a group’s sections in order', () => {
     const poems = [poem('b', 2, { groupId: 'g', groupOrder: 2 }), poem('x', 1), poem('a', 3, { groupId: 'g', groupOrder: 1 })];
     expect(sectionsOf('g', poems).map((p) => p.id)).toEqual(['a', 'b']);
@@ -73,6 +94,9 @@ describe('groups', () => {
     // not when grouped already, when there's a gap, or when only one section is left
     expect(groupOffers([{ ...s1, groupId: 'g' }, { ...s2, groupId: 'g' }], new Set(['g']))).toEqual([]);
     expect(groupOffers([s1, { ...s2, title: 'Inferno II, lines 50-88' }], new Set())).toEqual([]);
+    // a passage can start at any line
+    const later = groupOffers([{ ...s1, title: 'Inferno II, lines 100-148' }, { ...s2, title: 'Inferno II, lines 149-187' }], new Set());
+    expect(later.map((o) => o.firstLine)).toEqual([100]);
     expect(groupOffers([s1], new Set())).toEqual([]);
     // different files or authors make different poems
     expect(groupOffers([s1, { ...s2, provenance: { ...s2.provenance!, file: 'other.json' } }], new Set())).toEqual([]);

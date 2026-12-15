@@ -4,6 +4,7 @@ import { listFolders, listGroups, listPoems, saveFolder, saveGroup, savePoem } f
 import { h, mount } from '../dom';
 import { byName } from '../folders';
 import { findDuplicate, newId, today, type Group, type Poem, type Provenance } from '../model';
+import { labels, poemLineCount } from '../numbering';
 import { formatText, parseText, type ParsedText } from '../parse';
 import { diffLines, type Hunk, type VersionsFile } from '../versions';
 import { mapStarts, parseStarts, sectionTitle, split, type Section } from '../sections';
@@ -334,7 +335,7 @@ export async function versionsScreen(root: HTMLElement) {
       const t = title.value.trim();
       if (!t) return 'Please enter a title.';
       if (parsed.lines.length === 0) return 'The poem text is empty.';
-      const at = parseStarts(starts.value, parsed.lines.length);
+      const at = parseStarts(starts.value, labels(parsed.lines.length, { continues: parsed.continues }));
       if (typeof at === 'string') return at;
       if (at.length === 1) return [{ title: t, text: parsed }];
       return split(parsed, at).map((sec) => ({ title: sectionTitle(t, sec.first, sec.last), section: sec, text: sec.text }));
@@ -348,7 +349,8 @@ export async function versionsScreen(root: HTMLElement) {
         addButton.textContent = 'Add poem';
         return;
       }
-      const lines = parseText(text.value).lines.length;
+      const parsedNow = parseText(text.value);
+      const lines = poemLineCount(parsedNow.lines.length, parsedNow.continues);
       addButton.textContent = p.length === 1 ? 'Add poem' : `Add in ${p.length} sections`;
       mount(
         preview,

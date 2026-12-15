@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from 'idb';
-import { renumbered, sectionsOf } from './groups';
+import { firstLineOf, lineRanges, renumbered, sectionsOf } from './groups';
 import { newId, type Attempt, type Backup, type Folder, type Group, type LineStats, type Poem } from './model';
 import { remapAttempt, remapLineStats } from './remap';
 import { reshape } from './reshape';
@@ -169,6 +169,16 @@ export async function saveGroup(group: Group, sections: Poem[]) {
   await tx.done;
 }
 
+// Saves a group's sections after a change to their text that keeps every line in place, such as pairing
+// lines as halves, and retitles them to match.
+export async function saveSectionTexts(group: Group, sections: Poem[]) {
+  const d = await db();
+  const tx = d.transaction(['groups', 'poems'], 'readwrite');
+  const fixed = new Map(renumbered(group, sections).map((p) => [p.id, p]));
+  for (const p of sections) await tx.objectStore('poems').put(fixed.get(p.id) ?? p);
+  await tx.done;
+}
+
 // Gives a group new sections, starting at `starts` (lines of the whole poem, from 0, beginning with 0) and
 // saves the group. `sections` are its sections now, in order: for a poem being made into sections, just that
 // poem. Lines take their history with them (src/reshape.ts). Returns the poems' ids in their new order.
@@ -222,10 +232,19 @@ export async function renumberGroup(groupId: string) {
   else await saveGroup(group, sections);
 }
 
-// The sections become separate poems again, keeping their titles and history.
+// The sections become separate poems again, keeping their titles, history and line numbers.
 export async function ungroup(groupId: string) {
+  const group = await getGroup(groupId);
+  const sections = sectionsOf(groupId, await listPoems());
+  const ranges = lineRanges(sections, group?.firstLine);
   const d = await db();
   const tx = d.transaction(['groups', 'poems'], 'readwrite');
+  for (const [i, p] of sections.entries()) {
+    const { groupId: _g, groupOrder: _o, firstLine: _f, ...rest } = p;
+    const poem: Poem = rest;
+    if (ranges[i].first !== firstLineOf(poem)) poem.firstLine = ranges[i].first;
+    await tx.objectStore('poems').put(poem);
+  }
   await release(tx.objectStore('poems'), groupId, new Set());
   await tx.objectStore('groups').delete(groupId);
   await tx.done;

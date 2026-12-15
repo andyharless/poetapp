@@ -1,4 +1,5 @@
 import type { Attempt, LineStats, Poem } from './model';
+import { stored } from './numbering';
 import { lastPassDate, passStreak } from './session';
 
 // Reshaping a poem's sections: moving a break, merging neighbors, splitting a section, or splitting an
@@ -77,12 +78,15 @@ export function reshape(old: History[], starts: number[], newId: () => string): 
     const mine = (g: number) => g >= first && g < end;
 
     // the combined text's lines and breaks; a section's first line has no break before it
+    // (a section that starts partway through a line keeps its first line's mark, so the group numbers it on)
     const lines: string[] = [];
     const breakBefore: boolean[] = [];
+    const continues: boolean[] = [];
     for (let g = first; g < end; g++) {
       const s = at(g, oldStarts);
       lines.push(old[s].poem.lines[g - oldStarts[s]]);
       breakBefore.push(g === first ? false : old[s].poem.breakBefore[g - oldStarts[s]]);
+      continues.push(!!old[s].poem.continues?.[g - oldStarts[s]]);
     }
 
     const lineStats: LineStats[] = [];
@@ -111,10 +115,12 @@ export function reshape(old: History[], starts: number[], newId: () => string): 
       id,
       lines,
       breakBefore,
+      continues: stored(continues, lines.length),
       ...recordFrom(attempts),
       provenance: source.provenance ? provenance : undefined,
     };
     if (!poem.provenance) delete poem.provenance;
+    if (!poem.continues) delete poem.continues;
     for (const key of ['lastTested', 'lastFirstPassMisses', 'lastPassed', 'passStreak'] as const) {
       if (poem[key] === undefined) delete poem[key];
     }

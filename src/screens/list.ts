@@ -4,6 +4,7 @@ import { h, isTouchDevice, mount } from '../dom';
 import { byName, inFolder, validChoice, type FolderChoice } from '../folders';
 import { groupOffers, groupStatus, oldestDate, sectionsOf, type GroupOffer } from '../groups';
 import { newId, type Backup, type Group, type Poem } from '../model';
+import { hasParts, linesText, poemLineCount } from '../numbering';
 import { newSeed, shuffled } from '../shuffle';
 
 type Sort = 'title' | 'author' | 'stale' | 'passed' | 'random';
@@ -135,6 +136,7 @@ export async function listScreen(root: HTMLElement) {
                 author: o.author,
                 folderId: first.folderId,
                 createdAt: o.sections.map((p) => p.createdAt).sort()[0],
+                ...(o.firstLine !== 1 && { firstLine: o.firstLine }),
               };
               // the whole text's sources, as the sections recorded them
               if (first.provenance) {
@@ -162,7 +164,7 @@ export async function listScreen(root: HTMLElement) {
 
   const groupCard = (e: Entry) => {
     const { group, sections } = e.group!;
-    const lines = sections.reduce((n, p) => n + p.lines.length, 0);
+    const lines = sections.reduce((n, p) => n + poemLineCount(p.lines.length, p.continues), 0);
     return h(
       'a',
       { class: 'card', href: `#/group/${e.id}` },
@@ -206,9 +208,9 @@ export async function listScreen(root: HTMLElement) {
             { class: 'muted' },
             p.lastTested
               ? `Last tested ${p.lastTested} · ${
-                  p.passStreak ? `passed, ${p.passStreak} in a row` : `${p.lastFirstPassMisses} of ${p.lines.length} lines missed`
+                  p.passStreak ? `passed, ${p.passStreak} in a row` : `${p.lastFirstPassMisses} of ${p.lines.length} ${hasParts(p.continues) ? 'practice ' : ''}lines missed`
                 }`
-              : `Never tested · ${p.lines.length} lines`,
+              : `Never tested · ${linesText(poemLineCount(p.lines.length, p.continues), p.lines.length)}`,
           ),
           sort === 'passed' &&
             h('div', { class: 'muted' }, p.lastPassed ? `Last passed ${p.lastPassed}` : 'Never passed'),

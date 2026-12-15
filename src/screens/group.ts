@@ -1,7 +1,8 @@
-import { deleteGroup, getGroup, getPoem, listFolders, listGroups, listPoems, reshapeSections, saveGroup, ungroup } from '../db';
+import { deleteGroup, getGroup, getPoem, listFolders, listGroups, listPoems, reshapeSections, saveGroup, savePoem, saveSectionTexts, ungroup } from '../db';
 import { h, mount } from '../dom';
 import { byName } from '../folders';
-import { combine, groupStatus, lineRanges, nextSection, parseSectionTitle, sectionsOf, unpassed } from '../groups';
+import { combine, firstLineOf, groupStatus, lineRanges, nextSection, parseSectionTitle, sectionsOf, unpassed } from '../groups';
+import { hasParts, labels, pairHalves, poemLineCount, stored } from '../numbering';
 import { describe, startsOf } from '../reshape';
 import { parseStarts, sectionTitle } from '../sections';
 import { newId, today, type Group, type Poem } from '../model';
@@ -18,9 +19,11 @@ export async function groupScreen(root: HTMLElement, id: string) {
     return;
   }
   const sections = sectionsOf(id, await listPoems());
-  const ranges = lineRanges(sections);
+  const ranges = lineRanges(sections, group.firstLine);
   const folderName = (await listFolders()).find((f) => f.id === group.folderId)?.name;
-  const total = ranges.at(-1)?.last ?? 0;
+  const text = combine(sections);
+  const total = text.lines.length; // practice lines
+  const poemLines = poemLineCount(text.lines.length, text.continues);
   const next = nextSection(sections);
   const nextRange = next && ranges[sections.indexOf(next.poem)];
   const notPassed = unpassed(sections).length;
@@ -35,14 +38,22 @@ export async function groupScreen(root: HTMLElement, id: string) {
     ),
     h('h1', {}, group.title),
     h('div', { class: 'muted' }, [group.author, folderName && `in ${folderName}`].filter(Boolean).join(' · ')),
-    h('div', { class: 'muted' }, `${sections.length} section${sections.length === 1 ? '' : 's'} · ${total} lines · ${groupStatus(group, sections)}`),
+    h(
+      'div',
+      { class: 'muted' },
+      `${sections.length} section${sections.length === 1 ? '' : 's'} · ${
+        ranges.length && (ranges[0].first !== 1 || poemLines !== total)
+          ? `${linesText(ranges[0].first, ranges.at(-1)!.last).toLowerCase()}${poemLines !== total ? `, ${total} to practice` : ''}`
+          : `${total} lines`
+      } · ${groupStatus(group, sections)}`,
+    ),
     // the whole poem's own record, from whole-poem run-throughs
     group.lastTested
       ? h(
           'div',
           { class: 'muted' },
           `Whole poem last tested ${group.lastTested} · ${
-            group.passStreak ? streakText(group.passStreak) : `${group.lastFirstPassMisses} of ${total} lines missed`
+            group.passStreak ? streakText(group.passStreak) : `${group.lastFirstPassMisses} of ${total} ${poemLines !== total ? 'practice ' : ''}lines missed`
           }`,
         )
       : null,
@@ -80,8 +91,8 @@ export async function groupScreen(root: HTMLElement, id: string) {
             'div',
             { class: 'muted' },
             notPassed === 0
-              ? `All ${total} lines in order. A clean run passes every section.`
-              : `All ${total} lines in order. ${
+              ? `All ${poemLines} lines in order. A clean run passes every section.`
+              : `All ${poemLines} lines in order. ${
                   notPassed === sections.length ? 'No section has' : `${notPassed} of ${sections.length} sections ${notPassed === 1 ? 'hasn’t' : 'haven’t'}`
                 } passed yet.`,
           ),
@@ -107,6 +118,9 @@ export async function groupScreen(root: HTMLElement, id: string) {
     h(
       'div',
       { class: 'row', style: 'margin-top:32px' },
+      !sections.some((p) => hasParts(p.continues)) &&
+        total > 1 &&
+        h('button', { onclick: async () => (await pairAsHalves(group, sections)) && void groupScreen(root, id) }, 'Pair lines as halves'),
       h(
         'button',
         {
@@ -150,14 +164,25 @@ export async function groupEditScreen(root: HTMLElement, id: string) {
   const folder = folderSelect(folders, group.folderId ?? '');
   const error = h('div', { class: 'error' });
   const sections = sectionsOf(id, await listPoems());
-  const breaks = sectionsField(combine(sections).lines, startsOf(sections), sections.length, () => title.value.trim() || group.title);
-  title.addEventListener('input', breaks.update);
+  const first = firstLineField(group.firstLine ?? 1);
+  // the last number that read as one, while you type
+  let lastValid = group.firstLine ?? 1;
+  const firstNumber = () => {
+    const n = first.number();
+    if (typeof n === 'number') lastValid = n;
+    return lastValid;
+  };
+  const breaks = sectionsField(combine(sections), startsOf(sections), sections.length, () => title.value.trim() || group.title, firstNumber);
+  for (const el of [title, first.input]) el.addEventListener('input', breaks.update);
 
   const save = async () => {
     if (!title.value.trim()) return void (error.textContent = 'Please enter a title.');
+    const n = first.number();
+    if (typeof n === 'string') return void (error.textContent = n);
     const starts = breaks.starts();
     if (typeof starts === 'string') return void (error.textContent = starts);
-    const changed = { ...group, title: title.value.trim(), author: author.value.trim(), folderId: folder.value || undefined };
+    const changed: Group = { ...group, title: title.value.trim(), author: author.value.trim(), folderId: folder.value || undefined, firstLine: n };
+    if (n === 1) delete changed.firstLine;
     if (sections.length > 0) await reshapeSections(changed, sections, starts);
     else await saveGroup(changed, sections);
     location.hash = back;
@@ -173,6 +198,7 @@ export async function groupEditScreen(root: HTMLElement, id: string) {
     folders.length > 0 && h('label', {}, 'Folder'),
     folders.length > 0 && folder,
     h('div', { class: 'muted' }, 'The sections’ titles, author and folder follow. To change a section’s text, open the section and tap Edit.'),
+    ...first.view,
     ...breaks.view,
     error,
     h('div', { class: 'row', style: 'margin-top:16px' }, h('button', { class: 'primary big', onclick: () => void save() }, 'Save')),
@@ -217,6 +243,9 @@ export async function makeGroupScreen(root: HTMLElement, poemId: string) {
       folderId: start.folderId,
       createdAt: today(),
     };
+    // the whole poem's numbers start where its first section's do
+    const firstLine = firstLineOf(chosen[0]);
+    if (firstLine !== 1) group.firstLine = firstLine;
     await saveGroup(group, chosen);
     location.hash = `#/group/${group.id}`;
   };
@@ -247,7 +276,8 @@ export async function makeSectionsScreen(root: HTMLElement, poemId: string) {
   const back = `#/poem/${poemId}`;
   const title = h('input', { type: 'text', placeholder: 'Title', autocomplete: 'off', 'aria-label': 'Title' });
   title.value = poem.title;
-  const breaks = sectionsField(poem.lines, [0], 1, () => title.value.trim() || poem.title);
+  const firstLine = firstLineOf(poem);
+  const breaks = sectionsField(poem, [0], 1, () => title.value.trim() || poem.title, () => firstLine);
   const error = h('div', { class: 'error' });
   const button = h('button', { class: 'primary big', onclick: () => void save() }, 'Make sections');
   const label = () => {
@@ -263,13 +293,14 @@ export async function makeSectionsScreen(root: HTMLElement, poemId: string) {
     if (!t) return void (error.textContent = 'Please enter a title.');
     const starts = breaks.starts();
     if (typeof starts === 'string') return void (error.textContent = starts);
-    if (starts.length < 2) return void (error.textContent = 'List at least one line after line 1 where a section starts.');
-    const { groupId: _g, groupOrder: _o, ...rest } = poem;
+    if (starts.length < 2) return void (error.textContent = `List at least one line after line ${firstLine} where a section starts.`);
+    const { groupId: _g, groupOrder: _o, firstLine: _f, ...rest } = poem;
     const group: Group = {
       id: newId(),
       title: t,
       author: poem.author,
       folderId: poem.folderId,
+      ...(firstLine !== 1 && { firstLine }),
       createdAt: poem.createdAt,
       // the poem's run-throughs were run-throughs of the whole poem
       ...(poem.lastTested && { lastTested: poem.lastTested, lastFirstPassMisses: poem.lastFirstPassMisses }),
@@ -297,18 +328,28 @@ export async function makeSectionsScreen(root: HTMLElement, poemId: string) {
 }
 
 // The "Sections start at lines" box and its preview of the sections it makes, for a text of `lines` whose
-// sections start now at `current` (from 0). starts() gives the new starts, from 0, or what's wrong.
-function sectionsField(lines: string[], current: number[], count: number, title: () => string) {
+// sections start now at `current` (from 0). You type the poem's own line numbers, counted from firstLine().
+// starts() gives the new starts in the practice lines, from 0, or what's wrong.
+function sectionsField(text: { lines: string[]; continues?: boolean[] }, current: number[], count: number, title: () => string, firstLine: () => number = () => 1) {
+  const { lines } = text;
+  const numbers = () => labels(lines.length, { continues: text.continues, firstLine: firstLine() });
   const input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Sections start at lines', placeholder: 'e.g. 1, 43, 88' });
-  input.value = current.map((s) => s + 1).join(', ');
+  const shown = numbers();
+  input.value = current.map((s) => shown[s]?.n ?? s + 1).join(', ');
   const preview = h('div');
   const starts = (): number[] | string => {
-    const at = parseStarts(input.value, lines.length);
+    const at = parseStarts(input.value, numbers());
     return typeof at === 'string' ? at : at.map((n) => n - 1);
   };
+  // when the first line number changes, the typed starts move with it
+  let shownFirst = firstLine();
   const update = () => {
+    const delta = firstLine() - shownFirst;
+    shownFirst = firstLine();
+    if (delta !== 0) input.value = input.value.replace(/\d+/g, (d) => String(Number(d) + delta));
     const at = starts();
     if (typeof at === 'string') return void mount(preview, h('div', { class: 'error' }, at));
+    const ls = numbers();
     const same = at.length === current.length && at.every((s, i) => s === current[i]);
     mount(
       preview,
@@ -318,8 +359,8 @@ function sectionsField(lines: string[], current: number[], count: number, title:
             'ul',
             { class: 'sections' },
             ...at.map((s, k) => {
-              const last = k + 1 < at.length ? at[k + 1] : lines.length;
-              return h('li', {}, h('strong', {}, sectionTitle(title(), s + 1, last)), h('div', { class: 'muted', dir: 'auto' }, lines[s]));
+              const end = k + 1 < at.length ? at[k + 1] : lines.length;
+              return h('li', {}, h('strong', {}, sectionTitle(title(), ls[s].n, ls[end - 1].n)), h('div', { class: 'muted', dir: 'auto' }, lines[s]));
             }),
           )
         : null,
@@ -337,11 +378,35 @@ function sectionsField(lines: string[], current: number[], count: number, title:
       h(
         'div',
         { class: 'muted' },
-        count > 1
-          ? 'Change these to move a break, take a number out to join two sections, or add one to split a section. Each line keeps its practice history; a past run-through still counts for a section only if it included every line the section has now.'
-          : 'Line 1 always starts a section. Each line keeps its practice history.',
+        `${
+          count > 1
+            ? 'Change these to move a break, take a number out to join two sections, or add one to split a section. Each line keeps its practice history; a past run-through still counts for a section only if it included every line the section has now.'
+            : `Line ${shown[0]?.n ?? 1} always starts a section. Each line keeps its practice history.`
+        }${hasParts(text.continues) ? ' A section starts at the beginning of a line, never between its halves.' : ''}`,
       ),
       preview,
+    ],
+  };
+}
+
+// The "First line number" box, for a passage that doesn't start at line 1. number() gives the number, or
+// what's wrong.
+export function firstLineField(current: number) {
+  const input = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'First line number', placeholder: '1' });
+  if (current !== 1) input.value = String(current);
+  const number = (): number | string => {
+    const t = input.value.trim();
+    if (t === '') return 1;
+    const n = Number(t);
+    return Number.isInteger(n) && n >= 1 ? n : `“${t}” isn’t a line number.`;
+  };
+  return {
+    input,
+    number,
+    view: [
+      h('label', {}, 'First line number'),
+      input,
+      h('div', { class: 'muted' }, 'For a passage that starts partway through a poem, such as at line 390. Leave it empty for line 1.'),
     ],
   };
 }
@@ -353,4 +418,38 @@ export function folderSelect(folders: { id: string; name: string }[], selected: 
     h('option', { value: '' }, 'Unfiled'),
     ...folders.map((f) => h('option', { value: f.id, selected: f.id === selected }, f.name)),
   );
+}
+
+// For text whose long lines were divided by hand, one half per practice line: asks, then pairs every two
+// lines as the halves of one line. History stays, since no line changes. Gives whether anything was saved.
+export async function pairAsHalves(group: Group | undefined, sections: Poem[]): Promise<boolean> {
+  const text = combine(sections);
+  const r = pairHalves(text, text.starts);
+  if (r.endsUnpaired.length > 0) {
+    const k = r.endsUnpaired[0];
+    const ranges = lineRanges(sections, group?.firstLine);
+    alert(
+      `Section ${k + 1} (lines ${ranges[k].first}-${ranges[k].last}) has an odd number of lines, so its last line would have no second half. Move the break after it by one line in Edit, then pair the lines.`,
+    );
+    return false;
+  }
+  if (r.pairs === 0) {
+    alert('There are no two whole lines in a row to pair.');
+    return false;
+  }
+  const firstLine = group ? group.firstLine ?? 1 : firstLineOf(sections[0]);
+  const after = poemLineCount(text.lines.length, r.continues);
+  const odd = r.left.length > 0 ? ` ${r.left.length} line${r.left.length === 1 ? ' stays' : 's stay'} whole, since ${r.left.length === 1 ? 'its stanza has' : 'their stanzas have'} an odd number of lines.` : '';
+  const ok = confirm(
+    `Pair the ${text.lines.length} lines as halves? Lines ${firstLine} and ${firstLine + 1} become line ${firstLine}, lines ${firstLine + 2} and ${firstLine + 3} become line ${firstLine + 1}, and so on, making ${after} lines.${odd} Each half keeps its practice history, and you still practice one half at a time. To undo it, use Edit and take out the bars.`,
+  );
+  if (!ok) return false;
+  const paired = sections.map((p, i) => {
+    const out: Poem = { ...p, continues: stored(r.continues.slice(text.starts[i], text.starts[i] + p.lines.length), p.lines.length) };
+    if (!out.continues) delete out.continues;
+    return out;
+  });
+  if (group) await saveSectionTexts(group, paired);
+  else await savePoem(paired[0]);
+  return true;
 }
