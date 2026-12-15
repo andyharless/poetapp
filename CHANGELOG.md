@@ -6,6 +6,18 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.21.0 — 2026-12-15
+
+- **Divide prose and long lines.** Under the text on Add, Edit and a versions file's review, **Divide prose**
+  cuts prose into lines of about 50 characters (you can change the number), at the end of a sentence or clause
+  where one is near. **Halve lines** puts a bar in each line at the punctuation or gap nearest its middle.
+  Select some lines first to divide only those, as for a prose passage in a poem. You can move the breaks in
+  the text, or undo.
+- **Versions files can divide lines.** Comparing versions ignores bars, so a version with its long lines in
+  halves matches one without, and the text you choose keeps the base version's bars. Line numbers in a
+  versions file count a divided line once, and section starts now count poem lines in a text with halves. The
+  AI instructions say how to add bars and divide prose when you ask.
+
 ## 0.20.0 — 2026-12-15
 
 - **Add sections to a poem in sections.** **Add sections** on its page lets you tick separate poems, or

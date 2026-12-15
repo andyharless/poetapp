@@ -91,6 +91,16 @@ describe('checkVersions', () => {
     expect(messages(checkVersions(badKind), 'error')).toHaveLength(1);
   });
 
+  it('counts a line divided by bars as one line, and finds quotes across its bars', () => {
+    const divided = 'In Xanadu | did Kubla Khan\nA stately pleasure-dome | decree:\n\nWhere Alph, | tbe sacred river, ran';
+    const f = file({
+      versions: [file().versions[0], { id: 'b', source: 'scan.txt', text: divided }],
+      flags: [{ version: 'b', line: 2, quote: 'pleasure-dome decree', kind: 'uncertain', note: 'n' }],
+    });
+    expect(messages(checkVersions(f), 'error')).toEqual([]);
+    expect(summarizeVersions(f)[3]).toBe('"b": 3 lines, scan.txt; differs from "a" at 1 place; 1 flag.');
+  });
+
   it('requires the recommended base to be a version', () => {
     const f = file({ recommendation: { base: 'z', summary: 'Use z.' } });
     expect(messages(checkVersions(f), 'error')).toEqual(['"recommendation"."base" is "z", which is not the id of a version with text.']);

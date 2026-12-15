@@ -93,3 +93,13 @@ of scene), so each section is a unit a reader can hold in mind, and explain the 
 `recommendation.detail`. Rhapsode adds the poem in sections, each titled with its line numbers (for example
 "Inferno II, lines 1-42"), or with its `label` if it has one (for example "Inferno II, I"). Give labels only
 where the poem has its own divisions to name, such as numbered stanzas or parts; otherwise leave them out.
+
+## Long lines and prose
+
+When the owner asks for long lines in halves (Greek or Latin hexameters, for example), put a bar in each line
+of the recommended base version only: `first half | second half`, at the caesura or the pause nearest the
+middle. Rhapsode ignores bars when comparing versions. For prose, or a prose passage in a poem, divide the text
+into lines of about 50 characters (or the length the owner asks for), cutting at sentence or clause ends where
+one is near, with a blank line between paragraphs, and divide every version at the same places as the base.
+Say in `recommendation.detail` that you added the divisions. The owner can also divide lines in Rhapsode with
+**Divide prose** and **Halve lines**, so leave them out unless asked.

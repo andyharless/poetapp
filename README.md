@@ -13,8 +13,11 @@ and there is no account or server: your poems and practice history are stored on
 - **Add poems or fragments.** Paste the text or load a `.txt` file. Each line of text is one line to memorize,
   and blank lines mark stanza breaks. Any script works, including Ancient Greek, Cyrillic and right-to-left
   text such as Hebrew. To learn a long line in halves, such as a Greek hexameter, put a bar where it divides
-  (`first half | second half`): each half is practiced on its own, and both share the line's number. A
-  passage can start its numbers at any line, such as 390. You can edit a poem later. Practice history stays
+  (`first half | second half`): each half is practiced on its own, and both share the line's number.
+  **Halve lines** suggests where (at punctuation or the gap nearest the middle), and **Divide prose** cuts
+  prose, which has no lines of its own, into lines of about 50 characters at sentence and clause ends. Both
+  work on the selected lines, if any, and you can move the breaks or undo. A passage can start its numbers at
+  any line, such as 390. You can edit a poem later. Practice history stays
   with lines that are unchanged or edited in place, such as a typo fix.
 - **Practice line by line.** The app shows up to five preceding lines (or the title, at the start of the poem,
   or the end of the previous section, at the start of a section) as a cue. You recall the next line, tap **Reveal**, and mark it **Got it** or **Missed**.
@@ -38,7 +41,8 @@ and there is no account or server: your poems and practice history are stored on
   to start from (the recommended one is preselected), then compare each other version with it, one at a time,
   and keep or use each reading that differs. The AI's notes appear beside the differences. Review the text and
   add the poem; its page lists the sources under **Sources**. Differences only in typography, such as curly
-  versus straight apostrophes, are ignored; the text uses the plain characters.
+  versus straight apostrophes, are ignored, and so are bars dividing a line; the text uses the plain
+  characters and keeps the base version's bars.
 - **Split long poems into sections.** When adding a poem from a versions file, list the lines where sections
   start (an AI can propose them in the file). The poem is added as one poem in sections: one row in the poem
   list, with a page listing its sections and suggesting which to practice next. Each section is practiced on
@@ -152,9 +156,10 @@ Built with Vite, TypeScript (no framework), IndexedDB via `idb`, and `vite-plugi
 | `src/main.ts` | Hash router |
 | `tools/backup-check.ts` | Checks an edited backup and compares it with the original (no DOM) |
 | `tools/check-backup.ts` | Command-line wrapper: `npm run check-backup` |
-| `src/versions.ts` | Versions file types and line-by-line alignment of two versions |
+| `src/versions.ts` | Versions file types and line-by-line alignment of two versions, ignoring bars |
 | `src/compare.ts` | Word-by-word differences and building the chosen text from versions (no DOM) |
 | `src/typography.ts` | The table of typographic characters made plain before comparing versions |
+| `src/divide.ts` | Suggested divisions: prose into lines, long lines into halves (no DOM) |
 | `src/sections.ts` | Splitting a poem into sections titled with their line numbers (no DOM) |
 | `src/groups.ts` | Poems in sections: order, line numbers, titles, what to practice next, grouping offers (no DOM) |
 | `src/reshape.ts` | Making and reshaping sections, moving each line's history with it (no DOM) |
