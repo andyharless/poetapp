@@ -1,5 +1,5 @@
 import type { ParsedText } from './parse';
-import type { Hunk, VersionFlag } from './versions';
+import { withoutBars, type Hunk, type VersionFlag } from './versions.ts';
 
 // Comparing versions of a poem and building the chosen text (the versions screen). No DOM.
 
@@ -52,11 +52,13 @@ export function compose(base: ParsedText, accepted: Accepted[]): Composed {
   return out;
 }
 
-// Puts a flag's suggested words in place of its quote, in a line of the composed text.
+// Puts a flag's suggested words in place of its quote, in a line of the composed text. A quote that only
+// matches with the line's bars taken out replaces words across a bar, so that line loses its bars.
 export function applySuggestion(text: Composed, flag: VersionFlag): void {
   const k = text.fromBase[flag.line - 1];
   if (k === undefined || flag.suggest === undefined) return;
-  text.lines[k] = text.lines[k].replace(flag.quote, flag.suggest).trim();
+  const line = text.lines[k].includes(flag.quote) ? text.lines[k] : withoutBars(text.lines[k]);
+  text.lines[k] = line.replace(flag.quote, flag.suggest).trim();
 }
 
 // The flags that concern a hunk: those on the other version's lines in it, or on the base's lines in it.
@@ -76,22 +78,27 @@ export interface Piece {
   changed: boolean;
 }
 
-const TOKEN = /\s+|[\p{L}\p{N}\p{M}'’]+|[^\s\p{L}\p{N}\p{M}]/gu;
+// A bar with the spaces around it is one token, compared as a plain space: where a line is divided is not a
+// difference in its words.
+const TOKEN = /\s*\|\s*|\s+|[\p{L}\p{N}\p{M}'’]+|[^\s\p{L}\p{N}\p{M}]/gu;
+const word = (t: string) => (/^\s+$/.test(t) || t.includes('|') ? ' ' : t);
 
 // Word-by-word comparison of two lines: each split into runs of text marked changed or not.
 export function wordDiff(a: string, b: string): [Piece[], Piece[]] {
   const x = a.match(TOKEN) ?? [];
   const y = b.match(TOKEN) ?? [];
+  const wx = x.map(word);
+  const wy = y.map(word);
   const lcs = Array.from({ length: x.length + 1 }, () => new Array<number>(y.length + 1).fill(0));
   for (let i = x.length - 1; i >= 0; i--) {
     for (let j = y.length - 1; j >= 0; j--) {
-      lcs[i][j] = x[i] === y[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+      lcs[i][j] = wx[i] === wy[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
     }
   }
   const sameX = new Array<boolean>(x.length).fill(false);
   const sameY = new Array<boolean>(y.length).fill(false);
   for (let i = 0, j = 0; i < x.length && j < y.length; ) {
-    if (x[i] === y[j]) {
+    if (wx[i] === wy[j]) {
       sameX[i++] = true;
       sameY[j++] = true;
     } else if (lcs[i + 1][j] >= lcs[i][j + 1]) i++;
@@ -105,7 +112,7 @@ function pieces(tokens: string[], same: boolean[]): Piece[] {
   const out: Piece[] = [];
   tokens.forEach((t, i) => {
     let changed = !same[i];
-    if (!changed && /^\s+$/.test(t) && i > 0 && i < tokens.length - 1 && !same[i - 1] && !same[i + 1]) changed = true;
+    if (!changed && word(t) === ' ' && i > 0 && i < tokens.length - 1 && !same[i - 1] && !same[i + 1]) changed = true;
     const last = out[out.length - 1];
     if (last && last.changed === changed) last.text += t;
     else out.push({ text: t, changed });

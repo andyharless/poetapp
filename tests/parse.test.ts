@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatText, parseText } from '../src/parse';
+import { formatText, parseText, wholeLines } from '../src/parse';
 
 describe('parseText', () => {
   it('splits lines and marks stanza breaks', () => {
@@ -50,5 +50,13 @@ describe('divided lines', () => {
   it('writes the parts back on one line', () => {
     const t = 'a | b\nc\n\nd | e | f';
     expect(formatText(parseText(t))).toBe(t);
+  });
+});
+
+describe('wholeLines', () => {
+  it('joins each line’s parts with bars and keeps stanza breaks', () => {
+    const t = wholeLines(parseText('a | b\nc\n\nd|e|f'));
+    expect(t).toEqual({ lines: ['a | b', 'c', 'd | e | f'], breakBefore: [false, false, true] });
+    expect(formatText(t)).toBe('a | b\nc\n\nd | e | f');
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applySuggestion, compose, conflicts, flagsForHunk, wordDiff } from '../src/compare';
 import { parseText } from '../src/parse';
-import { diffLines, type VersionFlag } from '../src/versions';
+import { diffLines, parseVersion, type VersionFlag } from '../src/versions';
 
 const base = parseText('one\ntwo\n\nthree\nfour');
 const other = parseText('one\ntoo\n\nthree\nthree and a half\nfour\nfive');
@@ -88,5 +88,48 @@ describe('wordDiff', () => {
       { text: 'grand old', changed: true },
       { text: ' dome', changed: false },
     ]);
+  });
+});
+
+describe('bars in versions', () => {
+  const divided = parseVersion('Sing, goddess, the wrath | of Achilles,\nthe ruinous wrath | that brought woes');
+  const whole = parseVersion('Sing, goddess, the wrath of Achilles,\nthat ruinous wrath that brought woes');
+
+  it('keeps a divided line as one line, bar and all', () => {
+    expect(divided.lines).toEqual(['Sing, goddess, the wrath | of Achilles,', 'the ruinous wrath | that brought woes']);
+    expect(divided.continues).toBeUndefined();
+    expect(parseVersion('a |  b | c\n\nd').lines).toEqual(['a | b | c', 'd']);
+  });
+
+  it('ignores bars when comparing lines', () => {
+    expect(diffLines(divided, whole)).toEqual([{ baseStart: 1, baseEnd: 2, otherStart: 1, otherEnd: 2 }]);
+  });
+
+  it('does not mark a bar as a changed word', () => {
+    const [a, b] = wordDiff(divided.lines[1], whole.lines[1]);
+    expect(a).toEqual([
+      { text: 'the', changed: true },
+      { text: ' ruinous wrath | that brought woes', changed: false },
+    ]);
+    expect(b).toEqual([
+      { text: 'that', changed: true },
+      { text: ' ruinous wrath that brought woes', changed: false },
+    ]);
+  });
+
+  it('keeps the base version’s bars in the chosen text', () => {
+    const [h] = diffLines(whole, divided);
+    const out = compose(divided, [{ version: 'b', hunk: diffLines(divided, whole)[0], text: whole }]);
+    expect(h.baseStart).toBe(1);
+    expect(out.lines).toEqual(['Sing, goddess, the wrath | of Achilles,', 'that ruinous wrath that brought woes']);
+  });
+
+  it('applies a suggestion across a bar by taking that line’s bars out', () => {
+    const text = compose(divided, []);
+    const flag = (quote: string): VersionFlag => ({ version: 'a', line: 2, quote, suggest: 'X', kind: 'uncertain', note: '' });
+    applySuggestion(text, flag('ruinous'));
+    expect(text.lines[1]).toBe('the X wrath | that brought woes');
+    applySuggestion(text, flag('wrath that'));
+    expect(text.lines[1]).toBe('the X X brought woes');
   });
 });

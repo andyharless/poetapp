@@ -41,3 +41,18 @@ export function formatText({ lines, breakBefore, continues }: ParsedText): strin
   }
   return out;
 }
+
+// The same text with each line's parts joined into one line again, bars and all: "first half | second half".
+// Versions of a poem are compared line by line this way, so a line divided in one version and not in another
+// still matches (src/versions.ts).
+export function wholeLines({ lines, breakBefore, continues }: ParsedText): ParsedText {
+  const out: ParsedText = { lines: [], breakBefore: [] };
+  for (const [i, line] of lines.entries()) {
+    if (i > 0 && continues?.[i]) out.lines[out.lines.length - 1] += ` | ${line}`;
+    else {
+      out.lines.push(line);
+      out.breakBefore.push(breakBefore[i]);
+    }
+  }
+  return out;
+}

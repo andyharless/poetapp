@@ -6,9 +6,10 @@ import { byName } from '../folders';
 import { findDuplicate, newId, today, type Group, type Poem, type Provenance } from '../model';
 import { labels, poemLineCount } from '../numbering';
 import { formatText, parseText, type ParsedText } from '../parse';
-import { diffLines, type Hunk, type VersionsFile } from '../versions';
+import { diffLines, parseVersion, type Hunk, type VersionsFile } from '../versions';
 import { mapStarts, parseStarts, sectionTitle, split, type Section } from '../sections';
 import { plainTypography } from '../typography';
+import { divideTools } from './divide';
 import { flagView, more, versionInfo, versionLabel } from './sources';
 
 // Opens a versions file (docs/versions-format.md): choose a base version, compare the others with it one
@@ -50,7 +51,7 @@ function start(name: string, raw: VersionsFile): State {
   return {
     name,
     file,
-    texts: new Map(file.versions.map((v) => [v.id, parseText(v.text)])),
+    texts: new Map(file.versions.map((v) => [v.id, parseVersion(v.text)])),
     base,
     other: ids.find((id) => id !== base),
     accepted: [],
@@ -313,11 +314,17 @@ export async function versionsScreen(root: HTMLElement) {
     const starts = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Sections start at lines', placeholder: 'e.g. 1, 43, 88' });
     starts.value = file.sections ? mapStarts(file.sections.map((x) => x.startLine), chosen).join(', ') : '';
     // the file's section names, by the line each section starts on in the chosen text; a name stays with its line
-    const names = new Map<number, string>();
+    let names = new Map<number, string>();
     for (const x of file.sections ?? []) {
       const at = mapStarts([x.startLine], chosen)[0];
       if (at !== undefined && x.label?.trim() && !names.has(at)) names.set(at, x.label.trim());
     }
+    // Dividing prose into lines moves the lines after it, and the section starts and names with them.
+    const divide = divideTools(text, (renumber) => {
+      starts.value = starts.value.replace(/\d+/g, (n) => String(renumber(Number(n))));
+      names = new Map([...names].map(([at, name]) => [renumber(at), name]));
+      update();
+    });
 
     // The file's folder if you have one of that name, a new one if not; otherwise the folder being viewed.
     const wanted = file.folder?.trim();
@@ -453,6 +460,7 @@ export async function versionsScreen(root: HTMLElement) {
       h('label', {}, 'Text'),
       text,
       h('div', { class: 'muted' }, 'You can still correct the text here. Going back discards edits to it.'),
+      divide,
       h('label', {}, 'Sections start at lines'),
       starts,
       h('div', { class: 'muted' }, 'Leave empty to add the poem whole. With sections, it’s added as one poem in sections, each practiced on its own and titled with its name from the file or its line numbers.'),

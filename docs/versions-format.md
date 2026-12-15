@@ -96,7 +96,7 @@ the text) and missing guidance, and summarizes how each version compares with th
 | `url` | string | The page the text was taken from. Leave it out for a file the owner supplied. |
 | `published` | string | When this text was published, as precisely as known: `"1816"`, `"1834 (revised)"`. |
 | `retrieved` | string | Date the text was fetched, `YYYY-MM-DD`. Expected with `url`. |
-| `text` | string | Required. The poem as plain text: one line per line of verse, a blank line between stanzas (`\n\n` in JSON), as if pasted into the app. |
+| `text` | string | Required. The poem as plain text: one line per line of verse, a blank line between stanzas (`\n\n` in JSON), as if pasted into the app. A long line may be divided into parts with bars (see Long lines and prose). |
 | `notes` | string | Optional. A short note shown beside the version. |
 | `detail` | string | Optional. Longer background, hidden behind "More". |
 
@@ -110,6 +110,20 @@ Editions often differ only in typography, such as curly or straight apostrophes.
 with their plain equivalents in `text`, `quote` and `suggest`; where there's a plain ASCII equivalent, use it.
 Rhapsode makes them plain before comparing versions, so typography alone never counts as a difference, and the
 checker warns about any left in the file. The table is `TYPOGRAPHY` in `src/typography.ts`.
+
+#### Long lines and prose
+
+A line too long to learn at once, such as a Greek hexameter, can be divided into parts with a bar:
+`μῆνιν ἄειδε θεὰ | Πηληϊάδεω Ἀχιλῆος`. Each part is practiced on its own, but the parts share the line's
+number. Rhapsode ignores bars when comparing versions, so a version with bars matches one without, and the
+chosen text keeps the base version's bars. Put bars in the recommended base version only, where the owner asks
+for them; divide each line once, at the caesura or the pause nearest the middle. The owner can also add or
+move them in the app.
+
+Prose has no lines of its own, so divide it into lines of about 50 characters (or the length the owner asks
+for), one per line of `text`, with a blank line between paragraphs. Cut at the end of a sentence or clause
+where one is near, otherwise between words. Divide every version at the same places as the base, so that only
+real differences show when they are compared.
 
 | Characters | Replace with |
 | --- | --- |
@@ -139,8 +153,8 @@ A flag is a note on one place where versions differ, attached to a line of one v
 | Field | Type | Notes |
 | --- | --- | --- |
 | `version` | string | Required. The `id` of the version the line is in. |
-| `line` | number | Required. Counts the **non-blank** lines of that version's text, from 1 (stanza breaks don't count). |
-| `quote` | string | Required. The words in that line the flag is about, copied exactly; it must appear in the line. |
+| `line` | number | Required. Counts the **non-blank** lines of that version's text, from 1 (stanza breaks don't count). A line divided with bars counts once. |
+| `quote` | string | Required. The words in that line the flag is about, copied exactly; it must appear in the line, with or without the line's bars. |
 | `kind` | string | Required. One of `likely-error`, `revision`, `editorial`, `uncertain` (below). |
 | `suggest` | string | Optional. What the quoted words should be, if the flag is a correction. |
 | `note` | string | Required. A short explanation, shown beside the variant. |

@@ -6,6 +6,7 @@ import { findDuplicate, newId, today, type Poem, type Provenance } from '../mode
 import { formatText, parseText } from '../parse';
 import { lineMapping } from '../remap';
 import { firstLineField } from './group';
+import { divideTools } from './divide';
 import { openVersionsFile } from './versions';
 
 // Adds a new poem, or edits an existing one when `id` is given.
@@ -136,6 +137,7 @@ export async function addScreen(root: HTMLElement, id?: string) {
     h('label', {}, 'Text'),
     text,
     h('div', { class: 'muted' }, 'To learn a long line in halves, put a | where it divides: first half | second half. Both halves share the line’s number.'),
+    divideTools(text),
     existing
       ? h('div', { class: 'muted' }, 'Practice history stays with lines that are unchanged or edited in place.')
       : null,
