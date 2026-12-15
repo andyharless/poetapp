@@ -6,6 +6,10 @@ export interface Poem {
   author: string;
   lines: string[];
   breakBefore: boolean[]; // parallel to lines: blank line(s) preceded this line
+  // parallel to lines: the line is a later part of the line before, such as the second half of a long line,
+  // and shares its number (src/numbering.ts). Absent when no line is.
+  continues?: boolean[];
+  firstLine?: number; // the number of the first line, if not 1; ignored while the poem is in a group
   createdAt: string; // yyyy-mm-dd
   lastTested?: string; // yyyy-mm-dd
   lastFirstPassMisses?: number;
@@ -24,6 +28,7 @@ export interface Group {
   title: string; // the whole poem's, such as "Inferno II"
   author: string;
   folderId?: string;
+  firstLine?: number; // the number of the first section's first line, if not 1
   createdAt: string; // yyyy-mm-dd
   provenance?: Provenance; // of the whole text, if it came from a versions file (without `section`)
   // The whole-poem record, from whole-poem run-throughs only (each also counts as a run-through of every section)
@@ -42,7 +47,7 @@ export interface Provenance {
   accepted?: { version: string; line: number }[]; // variants taken from other versions, at this line of the base (from 1)
   corrected?: number[]; // indexes into flags whose suggested words were put in
   edited?: boolean; // the text was edited by hand, before it was added or since
-  section?: { first: number; last: number }; // the poem is these lines of the chosen text, split into sections
+  section?: { first: number; last: number }; // the poem is these lines of the chosen text, split into sections (poem lines)
   recommendation?: { base: string; summary: string; detail?: string };
   versions: Omit<PoemVersion, 'text'>[];
   flags?: VersionFlag[];

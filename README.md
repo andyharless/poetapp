@@ -12,8 +12,10 @@ and there is no account or server: your poems and practice history are stored on
 
 - **Add poems or fragments.** Paste the text or load a `.txt` file. Each line of text is one line to memorize,
   and blank lines mark stanza breaks. Any script works, including Ancient Greek, Cyrillic and right-to-left
-  text such as Hebrew. You can edit a poem later. Practice history stays with lines that are unchanged or
-  edited in place, such as a typo fix.
+  text such as Hebrew. To learn a long line in halves, such as a Greek hexameter, put a bar where it divides
+  (`first half | second half`): each half is practiced on its own, and both share the line's number. A
+  passage can start its numbers at any line, such as 390. You can edit a poem later. Practice history stays
+  with lines that are unchanged or edited in place, such as a typo fix.
 - **Practice line by line.** The app shows up to five preceding lines (or the title, at the start of the poem,
   or the end of the previous section, at the start of a section) as a cue. You recall the next line, tap **Reveal**, and mark it **Got it** or **Missed**.
 - **Review what you missed.** After the run-through, the lines you missed are asked again, repeating until
@@ -47,7 +49,9 @@ and there is no account or server: your poems and practice history are stored on
   a clean whole-poem run passes every section. Quit partway through a whole-poem run to save the sections
   you've finished, each as a run-through of that section.
   **Make sections** splits any poem the same way, and the whole poem's **Edit** moves, joins or splits
-  sections; lines keep their history.
+  sections; lines keep their history. Sections start on whole lines, never between a line's halves.
+- **Pair lines as halves.** For lines divided by hand into halves, one per line, this pairs every two lines
+  as the halves of one line, keeping each half's history.
 - **Duplicate a poem** from its page, for example to make a section of it by hand. The copy has no practice
   records. Adding a poem with the same title and author as another asks you first.
 - **Back up.** **Export backup** (at the top of the poem list) saves everything to a JSON file, and **Import
@@ -130,7 +134,8 @@ Built with Vite, TypeScript (no framework), IndexedDB via `idb`, and `vite-plugi
 | `src/authors.ts` | Guesses an author's surname for sorting |
 | `src/shuffle.ts` | The random sort order, which stays put until reshuffled |
 | `src/remap.ts` | Moves per-line history to the right lines after an edit |
-| `src/parse.ts` | Converts pasted text to lines and stanza breaks, and back |
+| `src/parse.ts` | Converts pasted text to lines, stanza breaks and divided lines, and back |
+| `src/numbering.ts` | Line numbers from the poem: divided lines, a first line number, pairing halves (no DOM) |
 | `src/db.ts` | Storage and backup |
 | `src/screens/*` | The screens: list, add/edit, poem detail, group, practice (and the drill it shares with a group's transitions and whole-poem practice), versions (and its sources view) |
 | `src/main.ts` | Hash router |

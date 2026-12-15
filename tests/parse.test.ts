@@ -31,3 +31,24 @@ describe('formatText', () => {
     expect(parseText(formatText(r))).toEqual(r);
   });
 });
+
+describe('divided lines', () => {
+  it('reads a bar as a division of one line into parts', () => {
+    const r = parseText('μῆνιν ἄειδε θεὰ | Πηληϊάδεω Ἀχιλῆος\nοὐλομένην\n\na|b|c');
+    expect(r.lines).toEqual(['μῆνιν ἄειδε θεὰ', 'Πηληϊάδεω Ἀχιλῆος', 'οὐλομένην', 'a', 'b', 'c']);
+    expect(r.continues).toEqual([false, true, false, false, true, true]);
+    expect(r.breakBefore).toEqual([false, false, false, true, false, false]);
+  });
+
+  it('leaves out the marks when no line is divided, and skips empty parts', () => {
+    expect(parseText('a\nb').continues).toBeUndefined();
+    const r = parseText('a |\n| b\n|');
+    expect(r.lines).toEqual(['a', 'b']);
+    expect(r.continues).toBeUndefined();
+  });
+
+  it('writes the parts back on one line', () => {
+    const t = 'a | b\nc\n\nd | e | f';
+    expect(formatText(parseText(t))).toBe(t);
+  });
+});

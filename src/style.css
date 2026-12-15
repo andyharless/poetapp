@@ -76,6 +76,7 @@ label { display: block; margin: 12px 0 4px; font-weight: 600; }
 .poem-line .count { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
 .poem-line .count.hot { color: var(--bad); font-weight: 600; }
 .poem-line.recent { box-shadow: inset 3px 0 var(--bad); padding-left: 8px; }
+.poem-line.part .text { padding-left: 1.5em; }
 .legend { margin-bottom: 8px; }
 
 .cue { color: var(--muted); font-size: 1.15rem; margin: 6px 0; }

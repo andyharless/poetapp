@@ -24,6 +24,7 @@ export interface Composed extends ParsedText {
 // The base with the accepted variants put in. Accepted hunks must not conflict; any that do are skipped.
 export function compose(base: ParsedText, accepted: Accepted[]): Composed {
   const out: Composed = { lines: [], breakBefore: [], fromBase: new Array(base.lines.length).fill(undefined) };
+  const continues: boolean[] = [];
   const sorted = [...accepted].sort((x, y) => x.hunk.baseStart - y.hunk.baseStart);
   let i = 0;
   const keep = (end: number) => {
@@ -31,6 +32,7 @@ export function compose(base: ParsedText, accepted: Accepted[]): Composed {
       out.fromBase[i] = out.lines.length;
       out.lines.push(base.lines[i]);
       out.breakBefore.push(base.breakBefore[i]);
+      continues.push(!!base.continues?.[i]);
     }
   };
   for (const { hunk, text } of sorted) {
@@ -39,11 +41,14 @@ export function compose(base: ParsedText, accepted: Accepted[]): Composed {
     for (let j = hunk.otherStart; j < hunk.otherEnd; j++) {
       out.lines.push(text.lines[j]);
       out.breakBefore.push(text.breakBefore[j]);
+      continues.push(!!text.continues?.[j]);
     }
     i = hunk.baseEnd;
   }
   keep(base.lines.length);
   if (out.breakBefore.length) out.breakBefore[0] = false;
+  if (continues.length) continues[0] = false;
+  if (continues.some(Boolean)) out.continues = continues;
   return out;
 }
 

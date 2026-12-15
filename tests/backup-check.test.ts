@@ -43,6 +43,15 @@ describe('checkBackup', () => {
     expect(messages(checkBackup({ version: 1, poems: [] }), 'error')).toHaveLength(2);
   });
 
+  it('checks divided lines and first line numbers', () => {
+    expect(checkBackup(backup({ poems: [poem({ continues: [false, true], firstLine: 390 })] }))).toEqual([]);
+    expect(messages(checkBackup(backup({ poems: [poem({ continues: [true] })] })), 'error')[0]).toMatch(/"continues" must be an array of 2/);
+    expect(messages(checkBackup(backup({ poems: [poem({ continues: [true, false] })] })), 'warning')[0]).toMatch(/first line should be false/);
+    expect(messages(checkBackup(backup({ poems: [poem({ firstLine: 0 })] })), 'error')[0]).toMatch(/"firstLine" must be a whole number/);
+    const g = { id: 'g1', title: 'Iliad 6', author: 'Homer', createdAt: '2026-11-19', firstLine: 1.5 };
+    expect(messages(checkBackup(backup({ groups: [g], poems: [poem({ groupId: 'g1', groupOrder: 1 })] })), 'error')[0]).toMatch(/Group "Iliad 6": "firstLine"/);
+  });
+
   it('requires breakBefore to match lines', () => {
     const errors = messages(checkBackup(backup({ poems: [poem({ breakBefore: [false] })] })), 'error');
     expect(errors).toEqual(['"Kubla Khan": "breakBefore" must be an array of 2 true/false values, one per line.']);

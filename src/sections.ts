@@ -1,4 +1,5 @@
 import type { Composed } from './compare';
+import { labels, stored, type LineLabel } from './numbering';
 import type { ParsedText } from './parse';
 
 // Splitting a poem into sections, each added as its own poem titled with its line numbers. No DOM.
@@ -23,25 +24,41 @@ export function mapStarts(starts: number[], composed: Composed): number[] {
   return [...new Set(out)].filter((n) => n <= composed.lines.length).sort((a, b) => a - b);
 }
 
-// Reads a list of start lines such as "1, 43, 88". Line 1 is always a start, whether listed or not.
-export function parseStarts(input: string, lineCount: number): number[] | string {
+// Reads a list of start lines such as "1, 43, 88", in the poem's own numbers, and returns where each starts
+// in the practice lines, from 1. A section always starts on a whole line: a start on a line in parts starts
+// with its first part. The first line is always a start, whether listed or not. `text` is the practice
+// lines' labels (src/numbering.ts), or for a text whose lines are all whole and numbered from 1, its length.
+export function parseStarts(input: string, text: number | LineLabel[]): number[] | string {
+  const ls = typeof text === 'number' ? labels(text) : text;
+  const first = ls[0]?.n ?? 1;
+  const last = ls.at(-1)?.n ?? 0;
+  const index = new Map<number, number>();
+  ls.forEach((l, i) => index.has(l.n) || index.set(l.n, i + 1));
   const parts = input.split(/[\s,;]+/).filter(Boolean);
   const starts = new Set([1]);
   for (const p of parts) {
     const n = Number(p);
     if (!Number.isInteger(n) || n < 1) return `“${p}” isn’t a line number.`;
-    if (n > lineCount) return `The text has only ${lineCount} lines.`;
-    starts.add(n);
+    if (n < first || n > last) return first === 1 ? `The text has only ${last} lines.` : `The text has lines ${first}-${last}.`;
+    starts.add(index.get(n)!);
   }
   return [...starts].sort((a, b) => a - b);
 }
 
-export function split(text: ParsedText, starts: number[]): Section[] {
-  return starts.map((first, i) => {
-    const last = i + 1 < starts.length ? starts[i + 1] - 1 : text.lines.length;
-    const breakBefore = text.breakBefore.slice(first - 1, last);
+// The text cut at `starts` (practice lines, from 1, as parseStarts gives them). Each section's first and
+// last are poem lines, numbered from `firstLine`.
+export function split(text: ParsedText, starts: number[], firstLine = 1): Section[] {
+  const ls = labels(text.lines.length, { continues: text.continues, firstLine });
+  return starts.map((from, i) => {
+    const to = i + 1 < starts.length ? starts[i + 1] - 1 : text.lines.length;
+    const breakBefore = text.breakBefore.slice(from - 1, to);
     breakBefore[0] = false;
-    return { first, last, text: { lines: text.lines.slice(first - 1, last), breakBefore } };
+    const continues = stored(text.continues?.slice(from - 1, to).map((c, k) => k > 0 && c), to - from + 1);
+    return {
+      first: ls[from - 1].n,
+      last: ls[to - 1].n,
+      text: { lines: text.lines.slice(from - 1, to), breakBefore, ...(continues && { continues }) },
+    };
   });
 }
 

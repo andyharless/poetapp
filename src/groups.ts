@@ -1,4 +1,5 @@
 import type { Group, Poem } from './model';
+import { labels, type LineLabel } from './numbering';
 import { sectionTitle } from './sections';
 import { allLines, createSession, type Session } from './session';
 
@@ -10,20 +11,40 @@ export function sectionsOf(groupId: string, poems: Poem[]): Poem[] {
   return poems.filter((p) => p.groupId === groupId).sort((a, b) => (a.groupOrder ?? 0) - (b.groupOrder ?? 0));
 }
 
-// Each section's lines in the whole poem, from 1: a section starts one line after the previous one ends.
-export function lineRanges(sections: Poem[]): { first: number; last: number }[] {
-  let next = 1;
-  return sections.map((p) => {
-    const first = next;
-    next += p.lines.length;
-    return { first, last: next - 1 };
+// Where an ungrouped poem's numbers start: as you set it, or where a section added from a versions file
+// came from, or 1.
+export function firstLineOf(poem: Poem): number {
+  return poem.firstLine ?? poem.provenance?.section?.first ?? 1;
+}
+
+// The label of each practice line of an ungrouped poem (src/numbering.ts).
+export function poemLabels(poem: Poem): LineLabel[] {
+  return labels(poem.lines.length, { continues: poem.continues, firstLine: firstLineOf(poem) });
+}
+
+// The label of each practice line of a group's sections, numbered on through the whole poem from the
+// group's first line, one array per section.
+export function sectionLabels(sections: Poem[], firstLine = 1): LineLabel[][] {
+  const text = combine(sections);
+  const all = labels(text.lines.length, { continues: text.continues, firstLine });
+  return sections.map((p, i) => all.slice(text.starts[i], text.starts[i] + p.lines.length));
+}
+
+// Each section's poem lines in the whole poem: a section starts on the line after the previous one ends,
+// or on the same line if it starts partway through one.
+export function lineRanges(sections: Poem[], firstLine = 1): { first: number; last: number }[] {
+  let next = firstLine;
+  return sectionLabels(sections, firstLine).map((ls) => {
+    if (ls.length === 0) return { first: next, last: next - 1 };
+    next = ls.at(-1)!.n + 1;
+    return { first: ls[0].n, last: ls.at(-1)!.n };
   });
 }
 
 // The sections renumbered 1, 2, 3 and titled with their line numbers, as they should be saved. Only the
 // ones that change are returned.
 export function renumbered(group: Group, sections: Poem[]): Poem[] {
-  const ranges = lineRanges(sections);
+  const ranges = lineRanges(sections, group.firstLine);
   return sections.flatMap((p, i) => {
     const next: Poem = {
       ...p,
@@ -54,11 +75,12 @@ export function parseSectionTitle(title: string): { base: string; first: number;
 
 // A set of separate poems that look like the sections of one poem, as 0.12.0 added them: titles like
 // "Inferno II, lines a-b" with the same base and author, the same versions file and date when they came from
-// one, and line numbers that run on from 1 with no gaps.
+// one, and line numbers that run on with no gaps, from 1 or from any line for a passage.
 export interface GroupOffer {
   key: string; // to remember a "Not now"
   title: string;
   author: string;
+  firstLine: number; // the first section's first line
   sections: Poem[]; // in order
 }
 
@@ -78,8 +100,8 @@ export function groupOffers(poems: Poem[], groupIds: Set<string>): GroupOffer[] 
   for (const [key, set] of sets) {
     if (set.items.length < 2) continue;
     const items = [...set.items].sort((a, b) => a.first - b.first);
-    if (items[0].first !== 1 || items.some((x, i) => i > 0 && x.first !== items[i - 1].last + 1)) continue;
-    offers.push({ key, title: set.title, author: set.author, sections: items.map((x) => x.p) });
+    if (items.some((x, i) => i > 0 && x.first !== items[i - 1].last + 1)) continue;
+    offers.push({ key, title: set.title, author: set.author, firstLine: items[0].first, sections: items.map((x) => x.p) });
   }
   return offers.sort((a, b) => a.title.localeCompare(b.title));
 }
@@ -137,15 +159,17 @@ export const BREAK_CUE_LINES = 2;
 export interface Combined {
   lines: string[];
   breakBefore: boolean[];
+  continues: boolean[];
   starts: number[];
 }
 
 export function combine(sections: Poem[]): Combined {
-  const out: Combined = { lines: [], breakBefore: [], starts: [] };
+  const out: Combined = { lines: [], breakBefore: [], continues: [], starts: [] };
   for (const p of sections) {
     out.starts.push(out.lines.length);
     out.lines.push(...p.lines);
     out.breakBefore.push(...p.breakBefore);
+    out.continues.push(...p.lines.map((_, i) => !!p.continues?.[i]));
   }
   return out;
 }

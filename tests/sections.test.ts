@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compose } from '../src/compare';
 import { parseText } from '../src/parse';
+import { labels } from '../src/numbering';
 import { mapStarts, parseStarts, sectionTitle, split } from '../src/sections';
 import { diffLines } from '../src/versions';
 
@@ -19,6 +20,17 @@ describe('sections', () => {
     expect(split(text, [1, 4])).toEqual([
       { first: 1, last: 3, text: { lines: ['a', 'b', 'c'], breakBefore: [false, false, false] } },
       { first: 4, last: 6, text: { lines: ['d', 'e', 'f'], breakBefore: [false, false, true] } },
+    ]);
+  });
+
+  it('reads starts as the poem’s own line numbers, and starts sections on whole lines', () => {
+    const halves = parseText('a | a2\nb | b2\nc | c2');
+    const ls = labels(halves.lines.length, { continues: halves.continues, firstLine: 390 });
+    expect(parseStarts('391, 392', ls)).toEqual([1, 3, 5]);
+    expect(parseStarts('393', ls)).toBe('The text has lines 390-392.');
+    expect(split(halves, [1, 3], 390).map((s) => [s.first, s.last, s.text.lines, s.text.continues])).toEqual([
+      [390, 390, ['a', 'a2'], [false, true]],
+      [391, 392, ['b', 'b2', 'c', 'c2'], [false, true, false, true]],
     ]);
   });
 
