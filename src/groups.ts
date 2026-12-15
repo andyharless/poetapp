@@ -174,6 +174,12 @@ export function perSection(starts: number[], lines: number[]): number[][] {
   return out;
 }
 
+// The sections a whole-poem run has finished so far, by index: those whose every line has had its first try.
+// `tried` is how many lines of the combined text have had theirs, since a run asks them in order.
+export function finishedSections(sections: Poem[], starts: number[], tried: number): number[] {
+  return sections.flatMap((p, i) => (starts[i] + p.lines.length <= tried ? [i] : []));
+}
+
 // A whole-poem run-through, as a finished run-through of each section: every line of it asked, and the
 // first-pass misses that fell in it.
 export function sectionRuns(sections: Poem[], starts: number[], firstPassMisses: number[]): Session[] {

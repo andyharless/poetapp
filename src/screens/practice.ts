@@ -1,5 +1,5 @@
 import { getAttempts, getGroup, getLineStats, getPoem, listPoems, saveGroupRun, saveResult } from '../db';
-import { BREAK_CUE_LINES, combine, lineRanges, locate, perSection, recordRun, sectionRuns, sectionsOf, transitionLines } from '../groups';
+import { BREAK_CUE_LINES, combine, finishedSections, lineRanges, locate, perSection, recordRun, sectionRuns, sectionsOf, transitionLines } from '../groups';
 import { today } from '../model';
 import { allLines, applyResult, createSession, cueLines, lastRunMisses, recentlyMissed, type Session } from '../session';
 import { drill } from './drill';
@@ -120,6 +120,25 @@ export async function wholePoemScreen(root: HTMLElement, groupId: string) {
     await saveGroupRun(recordRun(group, s.firstPassMisses.length, date), results);
   };
 
+  // Stopping partway: each section you've finished counts as a run-through of it. The one you're in, those
+  // after it and the whole poem's own record stay as they were.
+  const stopEarly = (s: Session) => {
+    const done = finishedSections(sections, text.starts, s.pos);
+    if (done.length === 0) return undefined;
+    return {
+      offer: `You’ve finished ${done.length} of ${sections.length} sections. Saving counts ${
+        done.length === 1 ? 'it' : 'each one'
+      } as a run-through of that section. The section you’re in now, the ones after it and the whole poem’s record stay as they were.`,
+      save: async () => {
+        const date = today();
+        const runs = sectionRuns(sections, text.starts, s.firstPassMisses);
+        const results = [];
+        for (const i of done) results.push(applyResult(sections[i], runs[i], await getLineStats(sections[i].id), date, false));
+        await saveGroupRun(group, results);
+      },
+    };
+  };
+
   drill(root, {
     heading: group.title,
     lines: text.lines,
@@ -132,5 +151,6 @@ export async function wholePoemScreen(root: HTMLElement, groupId: string) {
     lead: (line) => (cueLines(line).length < line ? {} : { title: `${group.title}${group.author ? ` — ${group.author}` : ''}` }),
     number: (line) => line + 1,
     save,
+    stopEarly,
   });
 }
