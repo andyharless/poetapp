@@ -57,6 +57,10 @@ and there is no account or server: your poems and practice history are stored on
   It ticks the ones whose titles start like the poem you began from, puts them in its best guess at their
   order (line numbers, then numbers or Roman numerals), and lets you move them up and down. A poem titled
   "Ode, II" becomes the section "II" of "Ode".
+- **Add sections** on a poem in sections adds separate poems, or another poem in sections with all its
+  sections, by the same author. It guesses where each goes from its title, lets you move it, and says when a
+  piece's own line numbers don't match where it lands. Every line keeps its history; the poem added in
+  sections is removed, and the whole poem's own record starts over, since it's a longer poem.
 - **Pair lines as halves.** For lines divided by hand into halves, one per line, this pairs every two lines
   as the halves of one line, keeping each half's history.
 - **Duplicate a poem** from its page, for example to make a section of it by hand. The copy has no practice

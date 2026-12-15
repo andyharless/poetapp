@@ -1,7 +1,7 @@
-import { deleteGroup, getGroup, getPoem, listFolders, listGroups, listPoems, reshapeSections, saveGroup, savePoem, saveSectionTexts, ungroup } from '../db';
+import { deleteGroup, getGroup, getPoem, listFolders, listGroups, listPoems, mergeIntoGroup, reshapeSections, saveGroup, savePoem, saveSectionTexts, ungroup } from '../db';
 import { h, mount } from '../dom';
 import { byName } from '../folders';
-import { baseTitle, belongsTo, combine, firstLineOf, groupable, groupStatus, lineRanges, nameFrom, nextSection, sectionOrder, sectionsOf, unpassed } from '../groups';
+import { baseTitle, belongsTo, combine, firstLineOf, groupable, groupStatus, lineRanges, mergeInto, nameFrom, nextSection, placeAdditions, sectionOrder, sectionsOf, statedFirstLine, unpassed, type Addition } from '../groups';
 import { hasParts, labels, pairHalves, poemLineCount, stored } from '../numbering';
 import { describe, startsOf } from '../reshape';
 import { parseStarts, sectionTitle } from '../sections';
@@ -18,7 +18,9 @@ export async function groupScreen(root: HTMLElement, id: string) {
     location.hash = '#/';
     return;
   }
-  const sections = sectionsOf(id, await listPoems());
+  const [poems, groups] = await Promise.all([listPoems(), listGroups()]);
+  const sections = sectionsOf(id, poems);
+  const canAdd = sections.length > 0 && addable(group, poems, groups).length > 0;
   const ranges = lineRanges(sections, group.firstLine);
   const folderName = (await listFolders()).find((f) => f.id === group.folderId)?.name;
   const text = combine(sections);
@@ -127,6 +129,7 @@ export async function groupScreen(root: HTMLElement, id: string) {
     h(
       'div',
       { class: 'row', style: 'margin-top:32px' },
+      canAdd && h('a', { class: 'btn', href: `#/group/${id}/add` }, 'Add sections'),
       !sections.some((p) => hasParts(p.continues)) &&
         total > 1 &&
         h('button', { onclick: async () => (await pairAsHalves(group, sections)) && void groupScreen(root, id) }, 'Pair lines as halves'),
@@ -315,6 +318,127 @@ export async function makeGroupScreen(root: HTMLElement, poemId: string) {
     error,
     h('div', { class: 'row', style: 'margin-top:16px' }, h('button', { class: 'primary big', onclick: () => void save() }, 'Make group')),
   );
+}
+
+// Adds separate poems, or other groups with all their sections, to a group. Each piece keeps its history, the
+// groups added are removed, and the whole poem's own record starts over.
+export async function groupAddScreen(root: HTMLElement, id: string) {
+  const group = await getGroup(id);
+  if (!group) {
+    location.hash = '#/';
+    return;
+  }
+  const back = `#/group/${id}`;
+  const [poems, groups] = await Promise.all([listPoems(), listGroups()]);
+  const sections = sectionsOf(id, poems);
+  const additions = addable(group, poems, groups);
+  if (sections.length === 0 || additions.length === 0) {
+    location.hash = back;
+    return;
+  }
+  type Row = { id: string; title: string; poems: Poem[]; own: boolean; addition?: Addition; box: HTMLInputElement };
+  const row = (r: Omit<Row, 'box'>, checked: boolean): Row => ({ ...r, box: h('input', { type: 'checkbox', checked, disabled: r.own, 'aria-label': r.title }) });
+  const own = sections.map((p) => row({ id: p.id, title: p.title, poems: [p], own: true }, true));
+  const extra = additions.map((x) => row({ id: x.id, title: x.title, poems: x.poems, own: false, addition: x }, !x.group && belongsTo(x.title, group.title)));
+  // the ticked ones placed among the sections by a guess, the others after them
+  let rows: Row[] = [...placeAdditions(own, extra.filter((r) => r.box.checked), group.title), ...extra.filter((r) => !r.box.checked)];
+  const list = h('div');
+  const error = h('div', { class: 'error' });
+
+  const chosen = () => rows.filter((r) => r.box.checked);
+  const merged = () => mergeInto(group, sections, additions, chosen().map((r) => r.id));
+  const move = (i: number, by: number) => {
+    const j = i + by;
+    if (j < 0 || j >= rows.length) return;
+    rows = rows.map((r, k) => (k === i ? rows[j] : k === j ? rows[i] : r));
+    draw();
+    (list.querySelectorAll('button')[2 * j + (by < 0 ? 0 : 1)] as HTMLButtonElement | undefined)?.focus();
+  };
+  const draw = () => {
+    const m = merged();
+    const ranges = lineRanges(m.sections, m.group.firstLine);
+    // each ticked row's lines in the whole poem
+    const span = new Map<string, { first: number; last: number }>();
+    let k = 0;
+    for (const r of chosen()) {
+      span.set(r.id, { first: ranges[k].first, last: ranges[k + r.poems.length - 1].last });
+      k += r.poems.length;
+    }
+    let n = 0;
+    mount(
+      list,
+      ...rows.map((r, i) => {
+        const at = span.get(r.id);
+        const stated = r.addition && statedFirstLine(r.addition);
+        const what = r.addition?.group ? `${r.poems.length} sections` : r.poems[0].lines[0];
+        return h(
+          'div',
+          { class: 'row order' },
+          h(
+            'label',
+            { class: 'check' },
+            r.box,
+            h(
+              'span',
+              {},
+              h('span', { class: 'title' }, at ? `${++n}. ${r.title}` : r.title),
+              h('span', { class: 'muted', dir: 'auto' }, ` ${what}`),
+              at ? h('div', { class: 'muted' }, `${linesText(at.first, at.last)}${r.own ? '' : ', added'}`) : null,
+              at && stated !== undefined && stated !== at.first ? h('div', { class: 'muted' }, `Its own numbers start at line ${stated}.`) : null,
+            ),
+          ),
+          h('button', { 'aria-label': `Move ${r.title} up`, disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
+          h('button', { 'aria-label': `Move ${r.title} down`, disabled: i === rows.length - 1, onclick: () => move(i, 1) }, '↓'),
+        );
+      }),
+    );
+  };
+  for (const r of extra) {
+    r.box.addEventListener('change', () => {
+      // a newly ticked piece goes where it seems to belong; an unticked one goes back below
+      const rest = rows.filter((x) => x !== r);
+      const ticked = rest.filter((x) => x.box.checked);
+      rows = r.box.checked ? [...placeAdditions(ticked, [r], group.title), ...rest.filter((x) => !x.box.checked)] : [...ticked, r, ...rest.filter((x) => !x.box.checked)];
+      draw();
+    });
+  }
+  draw();
+
+  const save = async () => {
+    const m = merged();
+    if (m.sections.length === sections.length) return void (error.textContent = 'Tick a poem to add.');
+    await mergeIntoGroup(m.group, m.sections, m.removedGroups);
+    location.hash = back;
+  };
+
+  mount(
+    root,
+    h('div', { class: 'row spread' }, h('h1', {}, 'Add sections'), h('a', { class: 'btn', href: back }, 'Cancel')),
+    h(
+      'div',
+      { class: 'muted' },
+      `Add poems or whole poems in sections by ${group.author || 'the same author'} to “${group.title}”, and put them in order. Every line keeps its practice history.${
+        group.lastTested ? ' The whole poem’s own record starts over, since it’s a longer poem.' : ''
+      }`,
+    ),
+    list,
+    error,
+    h('div', { class: 'row', style: 'margin-top:16px' }, h('button', { class: 'primary big', onclick: () => void save() }, 'Add sections')),
+  );
+}
+
+// What could be added to a group: separate poems and other groups by the same author.
+function addable(group: Group, poems: Poem[], groups: Group[]): Addition[] {
+  const author = group.author.trim().toLowerCase();
+  const ids = new Set(groups.map((g) => g.id));
+  const loose = poems
+    .filter((p) => (!p.groupId || !ids.has(p.groupId)) && p.author.trim().toLowerCase() === author)
+    .map((p): Addition => ({ id: p.id, title: p.title, poems: [p] }));
+  const others = groups
+    .filter((g) => g.id !== group.id && g.author.trim().toLowerCase() === author)
+    .map((g): Addition => ({ id: g.id, title: g.title, poems: sectionsOf(g.id, poems), group: g }))
+    .filter((a) => a.poems.length > 0);
+  return sectionOrder([...loose, ...others], group.title);
 }
 
 // Makes an ungrouped poem into one poem in sections. Its history goes with the lines, and its run-throughs

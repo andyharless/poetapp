@@ -171,6 +171,19 @@ export async function saveGroup(group: Group, sections: Poem[]) {
   await tx.done;
 }
 
+// Saves a group after other poems or groups are merged into it (groups.ts mergeInto): its sections take the
+// group's id, places and titles, and the groups merged in are removed. Every line keeps its history.
+export async function mergeIntoGroup(group: Group, sections: Poem[], removedGroups: string[]) {
+  const d = await db();
+  const tx = d.transaction(['groups', 'poems'], 'readwrite');
+  await release(tx.objectStore('poems'), group.id, new Set(sections.map((p) => p.id)));
+  const fixed = new Map(renumbered(group, sections).map((p) => [p.id, p]));
+  for (const p of sections) await tx.objectStore('poems').put(fixed.get(p.id) ?? p);
+  for (const id of removedGroups) if (id !== group.id) await tx.objectStore('groups').delete(id);
+  await tx.objectStore('groups').put(group);
+  await tx.done;
+}
+
 // Saves a group's sections after a change to their text that keeps every line in place, such as pairing
 // lines as halves, and retitles them to match.
 export async function saveSectionTexts(group: Group, sections: Poem[]) {

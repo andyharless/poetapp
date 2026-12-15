@@ -85,17 +85,80 @@ export function romanValue(s: string): number | undefined {
   return n > 0 ? n : undefined;
 }
 
+// Where a title puts a section in a poem with this title, if it says: the first line number of a "lines"
+// title, or a number or Roman numeral the section's name starts with.
+export function orderKey(title: string, groupTitle: string): number | undefined {
+  const lines = parseSectionTitle(title);
+  if (lines) return lines.first;
+  const name = nameFrom(title, groupTitle) ?? title;
+  const first = /^([0-9]+|[ivxlcdm]+)\b/i.exec(name)?.[1];
+  if (!first) return undefined;
+  return /^[0-9]/.test(first) ? Number(first) : romanValue(first);
+}
+
+// What can be added to a group: a separate poem, or another group with all its sections, kept in their order.
+export interface Addition {
+  id: string; // the poem's or the group's
+  title: string;
+  poems: Poem[]; // a separate poem, or the group's sections in order
+  group?: Group; // when it's a group
+}
+
+// Where additions go in a group's sections, as a guess: each before the first section whose title puts it
+// later, by line numbers or numerals, or at the end. The sections already there keep their order.
+export function placeAdditions<T extends { title: string }>(sections: T[], additions: T[], groupTitle: string): T[] {
+  const out = [...sections];
+  for (const a of sectionOrder(additions, groupTitle)) {
+    const k = orderKey(a.title, groupTitle);
+    const at = k === undefined ? -1 : out.findIndex((x) => (orderKey(x.title, groupTitle) ?? -Infinity) > k);
+    if (at < 0) out.push(a);
+    else out.splice(at, 0, a);
+  }
+  return out;
+}
+
+// The line a separate poem or a group says it starts at, when it says: its own first line number, where it
+// came from in a versions file, or a "lines a-b" title. Used to check that added pieces join up.
+export function statedFirstLine(a: Addition): number | undefined {
+  if (a.group) return a.group.firstLine;
+  const p = a.poems[0];
+  return p.firstLine ?? p.provenance?.section?.first ?? parseSectionTitle(p.title)?.first;
+}
+
+// A group with additions merged in: its sections in their new order, each separate poem named from its
+// title, and the group's own whole-poem record cleared, since it is now a longer poem. The group keeps its
+// title and sources. `order` lists the group's own sections and the additions, by id, in their new order.
+export function mergeInto(group: Group, sections: Poem[], additions: Addition[], order: string[]): { group: Group; sections: Poem[]; removedGroups: string[] } {
+  const own = new Map(sections.map((p) => [p.id, p]));
+  const added = new Map(additions.map((a) => [a.id, a]));
+  const first = order[0];
+  const lead = added.get(first);
+  const out: Group = { ...group };
+  for (const key of ['lastTested', 'lastFirstPassMisses', 'lastPassed', 'passStreak'] as const) delete out[key];
+  // the whole poem's numbers start where its first piece's do
+  if (lead) {
+    const n = lead.group ? lead.group.firstLine ?? 1 : firstLineOf(lead.poems[0]);
+    if (n !== 1) out.firstLine = n;
+    else delete out.firstLine;
+  }
+  const poems = order.flatMap((id) => {
+    const p = own.get(id);
+    if (p) return [p];
+    const a = added.get(id);
+    if (!a) return [];
+    if (a.group) return a.poems;
+    const name = nameFrom(a.poems[0].title, group.title);
+    const next: Poem = { ...a.poems[0], sectionName: name };
+    if (!name) delete next.sectionName;
+    return [next];
+  });
+  return { group: out, sections: poems, removedGroups: additions.filter((a) => a.group && order.includes(a.id)).map((a) => a.id) };
+}
+
 // A guess at the order of poems being grouped as sections: by the line numbers in their titles where they
 // have them, then by a number or Roman numeral their name starts with, then by title.
 export function sectionOrder<T extends { title: string }>(poems: T[], groupTitle: string): T[] {
-  const key = (p: T): number | undefined => {
-    const lines = parseSectionTitle(p.title);
-    if (lines) return lines.first;
-    const name = nameFrom(p.title, groupTitle) ?? p.title;
-    const first = /^([0-9]+|[ivxlcdm]+)\b/i.exec(name)?.[1];
-    if (!first) return undefined;
-    return /^[0-9]/.test(first) ? Number(first) : romanValue(first);
-  };
+  const key = (p: T) => orderKey(p.title, groupTitle);
   return poems
     .map((p) => ({ p, k: key(p) }))
     .sort((a, b) => {

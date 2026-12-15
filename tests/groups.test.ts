@@ -6,6 +6,10 @@ import {
   baseTitle,
   belongsTo,
   groupable,
+  mergeInto,
+  orderKey,
+  placeAdditions,
+  statedFirstLine,
   groupOffers,
   nameFrom,
   romanValue,
@@ -231,5 +235,41 @@ describe('groups', () => {
     expect(belongsTo('Ode, II', 'Ode')).toBe(true);
     expect(belongsTo('Ode, lines 1-9', 'ode')).toBe(true);
     expect(belongsTo('Odes', 'Ode')).toBe(false);
+  });
+
+  it('places added pieces among the sections by their titles', () => {
+    const t = (title: string) => ({ title });
+    expect(orderKey('Ode, IV', 'Ode')).toBe(4);
+    expect(orderKey('Ode, lines 9-12', 'Ode')).toBe(9);
+    expect(orderKey('Ode, Envoi', 'Ode')).toBeUndefined();
+    const out = placeAdditions([t('Ode, I'), t('Ode, III'), t('Ode, V')], [t('Ode, Envoi'), t('Ode, IV'), t('Ode, II')], 'Ode');
+    expect(out.map((x) => x.title)).toEqual(['Ode, I', 'Ode, II', 'Ode, III', 'Ode, IV', 'Ode, V', 'Ode, Envoi']);
+  });
+
+  it('merges poems and another group into a group', () => {
+    const g: Group = { ...group, title: 'Iliad 6', lastTested: '2026-12-10', lastFirstPassMisses: 0, passStreak: 2, lastPassed: '2026-12-10', provenance: { added: '2026-12-01', base: 'a', versions: [] } };
+    const a = poem('a', 2, { title: 'Iliad 6, lines 1-2', groupId: 'g', groupOrder: 1 });
+    const b = poem('b', 3, { title: 'Iliad 6, lines 3-5', groupId: 'g', groupOrder: 2 });
+    const loose = poem('c', 2, { title: 'Iliad 6, Hector', firstLine: 6 });
+    const other: Group = { id: 'h', title: 'Iliad 6, end', author: 'Dante Alighieri', createdAt: '2026-12-07', firstLine: 8 };
+    const d = poem('d', 1, { groupId: 'h', groupOrder: 1, sectionName: 'Farewell' });
+    const additions = [
+      { id: 'c', title: loose.title, poems: [loose] },
+      { id: 'h', title: other.title, poems: [d], group: other },
+    ];
+    expect(statedFirstLine(additions[0])).toBe(6);
+    expect(statedFirstLine(additions[1])).toBe(8);
+    const m = mergeInto(g, [a, b], additions, ['a', 'b', 'c', 'h']);
+    expect(m.sections.map((p) => [p.id, p.sectionName])).toEqual([['a', undefined], ['b', undefined], ['c', 'Hector'], ['d', 'Farewell']]);
+    expect(m.removedGroups).toEqual(['h']);
+    expect(m.group.lastTested).toBeUndefined();
+    expect(m.group.passStreak).toBeUndefined();
+    expect(m.group.provenance).toEqual(g.provenance);
+    expect(m.group.title).toBe('Iliad 6');
+    expect(renumbered(m.group, m.sections).map((p) => p.title)).toEqual(['Iliad 6, lines 1-2', 'Iliad 6, lines 3-5', 'Iliad 6, Hector', 'Iliad 6, Farewell']);
+    // a piece placed first sets where the numbers start; an unticked group isn't removed
+    const first = mergeInto(g, [a, b], additions, ['c', 'a', 'b']);
+    expect(first.group.firstLine).toBe(6);
+    expect(first.removedGroups).toEqual([]);
   });
 });

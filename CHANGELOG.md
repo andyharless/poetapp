@@ -6,6 +6,18 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.20.0 — 2026-12-15
+
+- **Add sections to a poem in sections.** **Add sections** on its page lets you tick separate poems, or
+  another poem in sections, by the same author and put them in order. A newly ticked piece goes where its
+  title suggests (by line numbers, or a number or Roman numeral), and you can move it up or down. The list
+  shows the lines each piece will have, and says when a piece's own numbers start somewhere else, so you can
+  check that the pieces join up.
+- Every section keeps its practice history and its name; a separate poem takes its name from its title, as
+  with **Make group**. A poem in sections that you add is merged in and no longer listed on its own. The poem
+  you added to keeps its title and sources, and its whole-poem record starts over, since it's now a longer
+  poem.
+
 ## 0.19.0 — 2026-12-15
 
 - **Name sections.** A section of a poem in sections can have its own name, such as "I-III" or "Epigraph",
