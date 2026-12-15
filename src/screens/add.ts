@@ -66,6 +66,10 @@ export async function addScreen(root: HTMLElement, id?: string) {
     },
   });
 
+  // a section's own name, which titles it in place of its line numbers
+  const sectionName = h('input', { type: 'text', placeholder: 'e.g. I-III', autocomplete: 'off', 'aria-label': 'Section name' });
+  sectionName.value = existing?.sectionName ?? '';
+
   // where the numbers start, for a poem that isn't a section (a section's follow its group's)
   const first = firstLineField(existing ? firstLineOf(existing) : 1);
 
@@ -95,7 +99,13 @@ export async function addScreen(root: HTMLElement, id?: string) {
       const changed = existing.lines.join('\n') !== lines.join('\n');
       // Once the text changes, it is no longer just the section it came from; its numbers stay as they were.
       const provenance = existing.provenance && changed ? { ...existing.provenance, section: undefined, edited: true } : existing.provenance;
-      await updatePoem(numbering({ ...existing, ...fields, provenance }, provenance), lineMapping(existing.lines, lines));
+      const next = numbering({ ...existing, ...fields, provenance }, provenance);
+      if (group) {
+        const name = sectionName.value.trim();
+        if (name) next.sectionName = name;
+        else delete next.sectionName;
+      }
+      await updatePoem(next, lineMapping(existing.lines, lines));
       // later sections' line numbers, and so their titles, may have changed
       if (group) await renumberGroup(group.id);
     } else {
@@ -114,6 +124,9 @@ export async function addScreen(root: HTMLElement, id?: string) {
     ),
     group && h('h2', {}, existing!.title),
     group && h('div', { class: 'muted' }, `A section of “${group.title}”. Edit the whole poem to change its title, author or folder.`),
+    group && h('label', {}, 'Section name'),
+    group && sectionName,
+    group && h('div', { class: 'muted' }, 'Optional, such as I-III or Epigraph. Without one, the section is titled by its line numbers.'),
     !group && h('label', {}, 'Title'),
     !group && title,
     !group && h('label', {}, 'Author'),

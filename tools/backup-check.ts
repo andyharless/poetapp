@@ -140,6 +140,10 @@ export function checkBackup(data: unknown): Issue[] {
         places.set(p.groupId, taken);
       }
     }
+    if (p.sectionName !== undefined) {
+      if (!nonEmpty(p.sectionName)) error(`${name}: "sectionName" must be a string that isn't empty.`);
+      else if (p.groupId === undefined) warn(`${name}: "sectionName" names a section, but the poem isn't in a group, so it's ignored.`);
+    }
     if (p.provenance !== undefined) {
       const pr = p.provenance;
       if (!isObject(pr) || !isDate(pr.added) || !nonEmpty(pr.base) || !Array.isArray(pr.versions) || !pr.versions.every((v) => isObject(v) && nonEmpty(v.id) && nonEmpty(v.source))) {
@@ -247,6 +251,9 @@ export function compareBackups(original: Backup, edited: Backup): Comparison {
     if (old.author !== p.author) changes.push(`Change the author of ${name} from "${old.author}" to "${p.author}".`);
     if ((old.groupId ?? '') !== (p.groupId ?? '') || (old.groupOrder ?? 0) !== (p.groupOrder ?? 0)) {
       changes.push(p.groupId ? `Make ${name} section ${p.groupOrder} of group "${p.groupId}".` : `Take ${name} out of its group.`);
+    }
+    if ((old.sectionName ?? '') !== (p.sectionName ?? '')) {
+      changes.push(p.sectionName ? `Name ${name} "${p.sectionName}".` : `Take the section name off ${name}.`);
     }
     if ((old.folderId ?? '') !== (p.folderId ?? '')) {
       changes.push(`Move ${name} from ${folderName(old.folderId)} to ${folderName(p.folderId)}.`);

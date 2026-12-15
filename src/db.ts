@@ -164,7 +164,9 @@ export async function saveGroup(group: Group, sections: Poem[]) {
   const d = await db();
   const tx = d.transaction(['groups', 'poems'], 'readwrite');
   await release(tx.objectStore('poems'), group.id, new Set(sections.map((p) => p.id)));
-  for (const p of renumbered(group, sections)) await tx.objectStore('poems').put(p);
+  // every section is put, since one may come with a new name that leaves its title as it was
+  const fixed = new Map(renumbered(group, sections).map((p) => [p.id, p]));
+  for (const p of sections) await tx.objectStore('poems').put(fixed.get(p.id) ?? p);
   await tx.objectStore('groups').put(group);
   await tx.done;
 }
@@ -181,10 +183,22 @@ export async function saveSectionTexts(group: Group, sections: Poem[]) {
 
 // Gives a group new sections, starting at `starts` (lines of the whole poem, from 0, beginning with 0) and
 // saves the group. `sections` are its sections now, in order: for a poem being made into sections, just that
-// poem. Lines take their history with them (src/reshape.ts). Returns the poems' ids in their new order.
-export async function reshapeSections(group: Group, sections: Poem[], starts: number[]): Promise<string[]> {
+// poem. Lines take their history with them (src/reshape.ts). `names`, one for each new section, are their
+// names; without them a section keeps its name if its first line stays put. Returns the poems' ids in their
+// new order.
+export async function reshapeSections(group: Group, sections: Poem[], starts: number[], names?: (string | undefined)[]): Promise<string[]> {
   const old = await Promise.all(sections.map(async (poem) => ({ poem, lineStats: await getLineStats(poem.id), attempts: await getAttempts(poem.id) })));
   const r = reshape(old, starts, newId);
+  if (names) {
+    for (const [i, x] of r.sections.entries()) {
+      const name = names[i]?.trim();
+      if (name === x.poem.sectionName || (!name && !x.poem.sectionName)) continue;
+      x.poem = { ...x.poem };
+      if (name) x.poem.sectionName = name;
+      else delete x.poem.sectionName;
+      x.renamed = true;
+    }
+  }
   const d = await db();
   const tx = d.transaction(['groups', 'poems', 'lineStats', 'attempts'], 'readwrite');
   const stats = tx.objectStore('lineStats');
@@ -204,7 +218,7 @@ export async function reshapeSections(group: Group, sections: Poem[], starts: nu
   const poems = r.sections.map((x) => x.poem);
   const fixed = new Map(renumbered(group, poems).map((p) => [p.id, p]));
   for (const [i, x] of r.sections.entries()) {
-    const p = fixed.get(x.poem.id) ?? (x.changed ? poems[i] : undefined);
+    const p = fixed.get(x.poem.id) ?? (x.changed || x.renamed ? poems[i] : undefined);
     if (p) await tx.objectStore('poems').put(p);
   }
   await tx.objectStore('groups').put(group);
@@ -216,7 +230,7 @@ export async function reshapeSections(group: Group, sections: Poem[], starts: nu
 async function release(poems: IDBPObjectStore<PoetDB, ('groups' | 'poems')[], 'poems', 'readwrite'>, groupId: string, keep: Set<string>) {
   for await (const c of poems.iterate()) {
     if (c.value.groupId === groupId && !keep.has(c.value.id)) {
-      const { groupId: _g, groupOrder: _o, ...rest } = c.value;
+      const { groupId: _g, groupOrder: _o, sectionName: _n, ...rest } = c.value;
       await c.update(rest);
     }
   }
@@ -240,7 +254,8 @@ export async function ungroup(groupId: string) {
   const d = await db();
   const tx = d.transaction(['groups', 'poems'], 'readwrite');
   for (const [i, p] of sections.entries()) {
-    const { groupId: _g, groupOrder: _o, firstLine: _f, ...rest } = p;
+    // the name stays in the title; on its own it means nothing outside a group
+    const { groupId: _g, groupOrder: _o, firstLine: _f, sectionName: _n, ...rest } = p;
     const poem: Poem = rest;
     if (ranges[i].first !== firstLineOf(poem)) poem.firstLine = ranges[i].first;
     await tx.objectStore('poems').put(poem);

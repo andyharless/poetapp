@@ -3,7 +3,13 @@ import {
   combine,
   finishedSections,
   firstLineOf,
+  baseTitle,
+  belongsTo,
+  groupable,
   groupOffers,
+  nameFrom,
+  romanValue,
+  sectionOrder,
   groupStatus,
   lineRanges,
   locate,
@@ -186,5 +192,44 @@ describe('groups', () => {
   it('asks the first line or two after each section break', () => {
     expect(transitionLines([poem('a', 3), poem('b', 1), poem('c', 2)])).toEqual([3, 4, 5]);
     expect(transitionLines([poem('a', 3)])).toEqual([]);
+  });
+
+  it('titles a named section by its name, the others by their lines', () => {
+    const out = renumbered(group, [poem('a', 3, { sectionName: 'I' }), poem('b', 2)]);
+    expect(out.map((p) => p.title)).toEqual(['Inferno II, I', 'Inferno II, lines 4-5']);
+  });
+
+  it('takes a section’s name from its old title', () => {
+    expect(nameFrom('Inferno II, Canto I', 'Inferno II')).toBe('Canto I');
+    expect(nameFrom('inferno ii, Proem', 'Inferno II')).toBe('Proem');
+    expect(nameFrom('Inferno II, lines 1-42', 'Inferno II')).toBeUndefined();
+    expect(nameFrom('Inferno II', 'Inferno II')).toBeUndefined();
+    expect(nameFrom('The Fire Sermon', 'The Waste Land')).toBe('The Fire Sermon');
+  });
+
+  it('guesses the order from line numbers, then numerals, then titles', () => {
+    expect(romanValue('XIV')).toBe(14);
+    expect(romanValue('iv')).toBe(4);
+    expect(romanValue('Proem')).toBeUndefined();
+    const t = (title: string) => poem(title, 1, { title });
+    const order = sectionOrder([t('Ode, X'), t('Ode, II'), t('Ode, Envoi'), t('Ode, IV-IX'), t('Ode, I')], 'Ode').map((p) => p.title);
+    expect(order).toEqual(['Ode, I', 'Ode, II', 'Ode, IV-IX', 'Ode, X', 'Ode, Envoi']);
+    const lines = sectionOrder([t('Iliad 6, lines 50-99'), t('Iliad 6, lines 1-49'), t('Iliad 6, 10 Hector')], 'Iliad 6').map((p) => p.title);
+    expect(lines).toEqual(['Iliad 6, lines 1-49', 'Iliad 6, 10 Hector', 'Iliad 6, lines 50-99']);
+  });
+
+  it('finds poems to group and a title for the whole', () => {
+    const a = poem('a', 1, { title: 'Ode, I' });
+    const b = poem('b', 1, { title: 'Ode, II' });
+    const c = poem('c', 1, { title: 'Tears, Idle Tears' });
+    const other = poem('d', 1, { title: 'Ode, III', author: 'Keats' });
+    const grouped = poem('e', 1, { title: 'Ode, IV', groupId: 'g' });
+    expect(groupable(a, [a, b, c, other, grouped], new Set(['g'])).map((p) => p.id)).toEqual(['a', 'b', 'c']);
+    expect(baseTitle(a, [a, b, c])).toBe('Ode');
+    expect(baseTitle(c, [a, b, c])).toBe('Tears, Idle Tears');
+    expect(baseTitle(poem('f', 1, { title: 'Ode, lines 1-9' }), [])).toBe('Ode');
+    expect(belongsTo('Ode, II', 'Ode')).toBe(true);
+    expect(belongsTo('Ode, lines 1-9', 'ode')).toBe(true);
+    expect(belongsTo('Odes', 'Ode')).toBe(false);
   });
 });

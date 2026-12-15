@@ -1,5 +1,5 @@
-import { deletePoem, getAttempts, getGroup, getLineStats, getPoem, listFolders, listPoems, savePoem } from '../db';
-import { firstLineOf, parseSectionTitle, poemLabels, sectionLabels, sectionsOf } from '../groups';
+import { deletePoem, getAttempts, getGroup, getLineStats, getPoem, listFolders, listGroups, listPoems, savePoem } from '../db';
+import { firstLineOf, groupable, poemLabels, sectionLabels, sectionsOf } from '../groups';
 import { hasParts, linesText, poemLineCount } from '../numbering';
 import { newId, today, type Poem } from '../model';
 import { h, mount } from '../dom';
@@ -16,7 +16,10 @@ export async function detailScreen(root: HTMLElement, id: string) {
   const folderName = (await listFolders()).find((f) => f.id === poem.folderId)?.name;
   // a section of a group: where it is among the others
   const group = poem.groupId ? await getGroup(poem.groupId) : undefined;
-  const sections = group ? sectionsOf(group.id, await listPoems()) : [];
+  const all = await listPoems();
+  const sections = group ? sectionsOf(group.id, all) : [];
+  // another poem by the same author that isn't in a group could be a section beside this one
+  const canGroup = !group && groupable(poem, all, new Set((await listGroups()).map((g) => g.id))).length > 1;
   const place = sections.findIndex((p) => p.id === id);
   const labels = group ? sectionLabels(sections, group.firstLine)[place] : poemLabels(poem);
   const poemLines = poemLineCount(poem.lines.length, poem.continues);
@@ -120,7 +123,7 @@ export async function detailScreen(root: HTMLElement, id: string) {
       'div',
       { class: 'row', style: 'margin-top:32px' },
       // a poem that looks like one section of a longer one can be grouped with the others
-      !group && (poem.provenance?.section || parseSectionTitle(poem.title)) && h('a', { class: 'btn', href: `#/makegroup/${id}` }, 'Make group'),
+      canGroup && h('a', { class: 'btn', href: `#/makegroup/${id}` }, 'Make group'),
       !group && poem.lines.length > 1 && h('a', { class: 'btn', href: `#/sections/${id}` }, 'Make sections'),
       // for lines divided by hand into halves, one per line, before bars existed
       !group && !halves && poem.lines.length > 1 && h('button', { onclick: async () => (await pairAsHalves(undefined, [poem])) && void detailScreen(root, id) }, 'Pair lines as halves'),

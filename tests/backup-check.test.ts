@@ -52,6 +52,16 @@ describe('checkBackup', () => {
     expect(messages(checkBackup(backup({ groups: [g], poems: [poem({ groupId: 'g1', groupOrder: 1 })] })), 'error')[0]).toMatch(/Group "Iliad 6": "firstLine"/);
   });
 
+  it('checks section names', () => {
+    const g = { id: 'g1', title: 'Iliad 6', author: 'Homer', createdAt: '2026-11-19' };
+    expect(checkBackup(backup({ groups: [g], poems: [poem({ groupId: 'g1', groupOrder: 1, sectionName: 'Hector' })] }))).toEqual([]);
+    expect(messages(checkBackup(backup({ groups: [g], poems: [poem({ groupId: 'g1', groupOrder: 1, sectionName: ' ' })] })), 'error')[0]).toMatch(/"sectionName" must be/);
+    expect(messages(checkBackup(backup({ poems: [poem({ sectionName: 'Hector' })] })), 'warning')[0]).toMatch(/isn't in a group/);
+    const before = backup({ groups: [g], poems: [poem({ groupId: 'g1', groupOrder: 1 })] });
+    const after = backup({ groups: [g], poems: [poem({ groupId: 'g1', groupOrder: 1, sectionName: 'Hector' })] });
+    expect(compareBackups(before, after).changes).toContain('Name "Kubla Khan" "Hector".');
+  });
+
   it('requires breakBefore to match lines', () => {
     const errors = messages(checkBackup(backup({ poems: [poem({ breakBefore: [false] })] })), 'error');
     expect(errors).toEqual(['"Kubla Khan": "breakBefore" must be an array of 2 true/false values, one per line.']);

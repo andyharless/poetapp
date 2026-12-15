@@ -6,6 +6,22 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.19.0 — 2026-12-15
+
+- **Name sections.** A section of a poem in sections can have its own name, such as "I-III" or "Epigraph",
+  and is then titled "Inferno II, Epigraph" in place of its line numbers. Name sections on the whole poem's
+  **Edit**, where each section in the preview has a name box, or on the section's own **Edit**. On the whole
+  poem's page, a named section shows its name, with its lines beside it, and the practice button says
+  "Practice Epigraph".
+- **Names stay with their first line.** When you move a break, join or split sections, a section keeps its
+  name only if it still starts on the same line; the preview says which names aren't kept.
+- **Names from versions files.** A versions file's section labels now name the sections.
+- **Make group** is on any poem with another poem by the same author not in a group. It ticks the poems whose
+  titles start like this one, guesses their order from the line numbers in their titles, then from a number
+  or Roman numeral after the poem's title, and lets you move them up and down before saving. Each section
+  takes its name from its old title, so "Ode, II" becomes section "II" of "Ode".
+- Ungrouping keeps each section's title, name included.
+
 ## 0.18.0 — 2026-12-15
 
 - **Learn a long line in halves.** In a poem's text, put a bar where a long line divides:

@@ -41,8 +41,8 @@ export function lineRanges(sections: Poem[], firstLine = 1): { first: number; la
   });
 }
 
-// The sections renumbered 1, 2, 3 and titled with their line numbers, as they should be saved. Only the
-// ones that change are returned.
+// The sections renumbered 1, 2, 3 and titled with their names, or with their line numbers where they have
+// none, as they should be saved. Only the ones that change are returned.
 export function renumbered(group: Group, sections: Poem[]): Poem[] {
   const ranges = lineRanges(sections, group.firstLine);
   return sections.flatMap((p, i) => {
@@ -50,7 +50,7 @@ export function renumbered(group: Group, sections: Poem[]): Poem[] {
       ...p,
       groupId: group.id,
       groupOrder: i + 1,
-      title: sectionTitle(group.title, ranges[i].first, ranges[i].last),
+      title: p.sectionName ? `${group.title}, ${p.sectionName}` : sectionTitle(group.title, ranges[i].first, ranges[i].last),
       author: group.author,
       folderId: group.folderId,
     };
@@ -62,6 +62,75 @@ export function renumbered(group: Group, sections: Poem[]): Poem[] {
       p.folderId === next.folderId;
     return same ? [] : [next];
   });
+}
+
+// The name a poem brings to a group with this title, from the poem's own title: the part after "Title, ",
+// or the whole title if it doesn't start that way. A title that only gives line numbers, such as "Title,
+// lines 1-42", brings none, since the app makes those itself.
+export function nameFrom(title: string, groupTitle: string): string | undefined {
+  const t = title.trim();
+  if (parseSectionTitle(t)) return undefined;
+  const prefix = `${groupTitle.trim()}, `;
+  const name = t.toLowerCase().startsWith(prefix.toLowerCase()) ? t.slice(prefix.length).trim() : t;
+  return name && name.toLowerCase() !== groupTitle.trim().toLowerCase() ? name : undefined;
+}
+
+// Roman numerals, for ordering sections named like "I-III" or "IV".
+export function romanValue(s: string): number | undefined {
+  const m = /^[ivxlcdm]+$/i.exec(s);
+  if (!m) return undefined;
+  const v: Record<string, number> = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+  const ds = s.toLowerCase().split('').map((c) => v[c]);
+  const n = ds.reduce((sum, d, i) => sum + (d < (ds[i + 1] ?? 0) ? -d : d), 0);
+  return n > 0 ? n : undefined;
+}
+
+// A guess at the order of poems being grouped as sections: by the line numbers in their titles where they
+// have them, then by a number or Roman numeral their name starts with, then by title.
+export function sectionOrder<T extends { title: string }>(poems: T[], groupTitle: string): T[] {
+  const key = (p: T): number | undefined => {
+    const lines = parseSectionTitle(p.title);
+    if (lines) return lines.first;
+    const name = nameFrom(p.title, groupTitle) ?? p.title;
+    const first = /^([0-9]+|[ivxlcdm]+)\b/i.exec(name)?.[1];
+    if (!first) return undefined;
+    return /^[0-9]/.test(first) ? Number(first) : romanValue(first);
+  };
+  return poems
+    .map((p) => ({ p, k: key(p) }))
+    .sort((a, b) => {
+      if (a.k !== undefined && b.k !== undefined && a.k !== b.k) return a.k - b.k;
+      if (a.k !== undefined && b.k === undefined) return -1;
+      if (a.k === undefined && b.k !== undefined) return 1;
+      return a.p.title.localeCompare(b.p.title, undefined, { numeric: true });
+    })
+    .map((x) => x.p);
+}
+
+// The poems that could be grouped with `poem`: those by the same author not in a group, `poem` among them.
+export function groupable(poem: Poem, poems: Poem[], groupIds: Set<string>): Poem[] {
+  const author = poem.author.trim().toLowerCase();
+  return poems.filter((p) => (p.id === poem.id || !p.groupId || !groupIds.has(p.groupId)) && p.author.trim().toLowerCase() === author);
+}
+
+// A title for the whole poem, from one of its sections and the others that could join it: the base of a
+// "lines" title, or the part before the first comma when another poem's title starts the same way.
+export function baseTitle(poem: Poem, others: Poem[]): string {
+  const lines = parseSectionTitle(poem.title);
+  if (lines) return lines.base;
+  const comma = poem.title.indexOf(', ');
+  if (comma > 0) {
+    const prefix = poem.title.slice(0, comma + 2).toLowerCase();
+    if (others.some((p) => p.id !== poem.id && p.title.toLowerCase().startsWith(prefix))) return poem.title.slice(0, comma);
+  }
+  return poem.title;
+}
+
+// Whether a poem's title marks it as a section of a poem with this title.
+export function belongsTo(title: string, groupTitle: string): boolean {
+  const t = title.trim().toLowerCase();
+  const base = groupTitle.trim().toLowerCase();
+  return (parseSectionTitle(title)?.base ?? '').toLowerCase() === base || t.startsWith(`${base}, `);
 }
 
 // The base title and line numbers of a section title like "Inferno II, lines 1-42" or "…, line 142".

@@ -19,6 +19,7 @@ export interface Poem {
   provenance?: Provenance; // where the text came from, if it was added from a versions file
   groupId?: string; // the group this poem is a section of, if any (src/groups.ts)
   groupOrder?: number; // its place in the group: 1, 2, 3
+  sectionName?: string; // a section's own name, such as "I-III" or "Epigraph"; its title is then "Group title, name"
 }
 
 // A long poem kept as sections. Each section is a poem with this group's id; the group gives their order, and

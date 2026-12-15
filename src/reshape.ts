@@ -13,7 +13,7 @@ export interface History {
 }
 
 export interface Reshaped {
-  sections: (History & { changed: boolean })[]; // in order; unchanged sections are passed through as they were
+  sections: (History & { changed: boolean; renamed?: boolean })[]; // in order; unchanged sections are passed through as they were
   removed: string[]; // ids of poems that no longer exist (merged into a neighbor)
 }
 
@@ -43,7 +43,8 @@ export function recordFrom(attempts: Attempt[]): Pick<Poem, 'lastTested' | 'last
 
 // `starts` are the new sections' first lines in the combined text, from 0, beginning with 0. A new section
 // keeps the id (and date added and sources) of the old section it shares the most lines with, unless an
-// earlier new section already took it; then it gets a new id.
+// earlier new section already took it; then it gets a new id. It keeps a name only from the old section
+// that started on the same line.
 // A past run-through still counts as a run-through of a new section only if it asked every line of it;
 // otherwise it counts as practice of the lines it asked, like a missed-lines drill.
 export function reshape(old: History[], starts: number[], newId: () => string): Reshaped {
@@ -117,10 +118,13 @@ export function reshape(old: History[], starts: number[], newId: () => string): 
       breakBefore,
       continues: stored(continues, lines.length),
       ...recordFrom(attempts),
+      // a section keeps its name only while its first line stays the same
+      sectionName: old.find((_, s) => oldStarts[s] === first)?.poem.sectionName,
       provenance: source.provenance ? provenance : undefined,
     };
     if (!poem.provenance) delete poem.provenance;
     if (!poem.continues) delete poem.continues;
+    if (!poem.sectionName) delete poem.sectionName;
     for (const key of ['lastTested', 'lastFirstPassMisses', 'lastPassed', 'passStreak'] as const) {
       if (poem[key] === undefined) delete poem[key];
     }

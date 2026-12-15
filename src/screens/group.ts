@@ -1,7 +1,7 @@
 import { deleteGroup, getGroup, getPoem, listFolders, listGroups, listPoems, reshapeSections, saveGroup, savePoem, saveSectionTexts, ungroup } from '../db';
 import { h, mount } from '../dom';
 import { byName } from '../folders';
-import { combine, firstLineOf, groupStatus, lineRanges, nextSection, parseSectionTitle, sectionsOf, unpassed } from '../groups';
+import { baseTitle, belongsTo, combine, firstLineOf, groupable, groupStatus, lineRanges, nameFrom, nextSection, sectionOrder, sectionsOf, unpassed } from '../groups';
 import { hasParts, labels, pairHalves, poemLineCount, stored } from '../numbering';
 import { describe, startsOf } from '../reshape';
 import { parseStarts, sectionTitle } from '../sections';
@@ -65,7 +65,11 @@ export async function groupScreen(root: HTMLElement, id: string) {
           h(
             'div',
             { class: 'row', style: 'margin-bottom:4px' },
-            h('a', { class: 'btn primary big', href: `#/practice/${next.poem.id}` }, `Practice ${linesText(nextRange.first, nextRange.last).toLowerCase()}`),
+            h(
+              'a',
+              { class: 'btn primary big', href: `#/practice/${next.poem.id}` },
+              `Practice ${next.poem.sectionName ?? linesText(nextRange.first, nextRange.last).toLowerCase()}`,
+            ),
           ),
           h(
             'div',
@@ -103,7 +107,12 @@ export async function groupScreen(root: HTMLElement, id: string) {
       h(
         'a',
         { class: 'card', href: `#/poem/${p.id}` },
-        h('div', { class: 'title' }, linesText(ranges[i].first, ranges[i].last)),
+        h(
+          'div',
+          { class: 'title' },
+          p.sectionName ?? linesText(ranges[i].first, ranges[i].last),
+          p.sectionName ? h('span', { class: 'muted', style: 'font-weight:normal' }, ` · ${linesText(ranges[i].first, ranges[i].last).toLowerCase()}`) : null,
+        ),
         h('div', { class: 'muted', dir: 'auto' }, p.lines[0]),
         h(
           'div',
@@ -172,7 +181,7 @@ export async function groupEditScreen(root: HTMLElement, id: string) {
     if (typeof n === 'number') lastValid = n;
     return lastValid;
   };
-  const breaks = sectionsField(combine(sections), startsOf(sections), sections.length, () => title.value.trim() || group.title, firstNumber);
+  const breaks = sectionsField(combine(sections), startsOf(sections), sections.length, () => title.value.trim() || group.title, firstNumber, sections.map((p) => p.sectionName));
   for (const el of [title, first.input]) el.addEventListener('input', breaks.update);
 
   const save = async () => {
@@ -183,7 +192,7 @@ export async function groupEditScreen(root: HTMLElement, id: string) {
     if (typeof starts === 'string') return void (error.textContent = starts);
     const changed: Group = { ...group, title: title.value.trim(), author: author.value.trim(), folderId: folder.value || undefined, firstLine: n };
     if (n === 1) delete changed.firstLine;
-    if (sections.length > 0) await reshapeSections(changed, sections, starts);
+    if (sections.length > 0) await reshapeSections(changed, sections, starts, breaks.names());
     else await saveGroup(changed, sections);
     location.hash = back;
   };
@@ -205,7 +214,8 @@ export async function groupEditScreen(root: HTMLElement, id: string) {
   );
 }
 
-// Groups separate poems, starting from one of them, as the sections of one poem.
+// Groups separate poems, starting from one of them, as the sections of one poem. The ones that look like
+// its sections start ticked, in the app's best guess at their order, and can be moved up and down.
 export async function makeGroupScreen(root: HTMLElement, poemId: string) {
   const start = await getPoem(poemId);
   if (!start) {
@@ -213,28 +223,65 @@ export async function makeGroupScreen(root: HTMLElement, poemId: string) {
     return;
   }
   const groupIds = new Set((await listGroups()).map((g) => g.id));
-  const free = (p: Poem) => !p.groupId || !groupIds.has(p.groupId);
-  const sameAuthor = (p: Poem) => p.author.trim().toLowerCase() === start.author.trim().toLowerCase();
-  // poems by the same author that aren't in a group, in title order, numbers counting as numbers
-  const candidates = (await listPoems())
-    .filter((p) => free(p) && sameAuthor(p))
-    .sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
-  const base = parseSectionTitle(start.title)?.base ?? start.title;
-  const sameBase = (p: Poem) => (parseSectionTitle(p.title)?.base ?? '').toLowerCase() === base.toLowerCase();
+  const candidates = groupable(start, await listPoems(), groupIds);
+  const base = baseTitle(start, candidates);
   const back = `#/poem/${poemId}`;
 
   const title = h('input', { type: 'text', placeholder: 'Title', autocomplete: 'off', 'aria-label': 'Title' });
   title.value = base;
-  const boxes = candidates.map((p) => {
-    const box = h('input', { type: 'checkbox', checked: p.id === poemId || sameBase(p) });
-    return { p, box };
-  });
+  const groupTitle = () => title.value.trim() || base;
+  const ticked = (p: Poem) => p.id === poemId || belongsTo(p.title, base);
+  // the ticked ones first, each part in its best-guess order
+  let rows = [...sectionOrder(candidates.filter(ticked), base), ...sectionOrder(candidates.filter((p) => !ticked(p)), base)].map((p) => ({
+    p,
+    box: h('input', { type: 'checkbox', checked: ticked(p), 'aria-label': p.title }),
+  }));
+  const list = h('div');
   const error = h('div', { class: 'error' });
+
+  const move = (i: number, by: number) => {
+    const j = i + by;
+    if (j < 0 || j >= rows.length) return;
+    rows = rows.map((r, k) => (k === i ? rows[j] : k === j ? rows[i] : r));
+    draw();
+    (list.querySelectorAll('button')[2 * j + (by < 0 ? 0 : 1)] as HTMLButtonElement | undefined)?.focus();
+  };
+  const draw = () => {
+    let n = 0;
+    mount(
+      list,
+      ...rows.map(({ p, box }, i) => {
+        const name = nameFrom(p.title, groupTitle());
+        const place = box.checked ? ++n : 0;
+        return h(
+          'div',
+          { class: 'row order' },
+          h(
+            'label',
+            { class: 'check' },
+            box,
+            h(
+              'span',
+              {},
+              h('span', { class: 'title' }, place ? `${place}. ${p.title}` : p.title),
+              h('span', { class: 'muted', dir: 'auto' }, ` ${p.lines[0]}`),
+              box.checked ? h('div', { class: 'muted' }, name ? `Section name: ${name}` : 'Titled by its line numbers') : null,
+            ),
+          ),
+          h('button', { 'aria-label': `Move ${p.title} up`, disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
+          h('button', { 'aria-label': `Move ${p.title} down`, disabled: i === rows.length - 1, onclick: () => move(i, 1) }, '↓'),
+        );
+      }),
+    );
+  };
+  for (const { box } of rows) box.addEventListener('change', draw);
+  title.addEventListener('input', draw);
+  draw();
 
   const save = async () => {
     const t = title.value.trim();
     if (!t) return void (error.textContent = 'Please enter a title.');
-    const chosen = boxes.filter((b) => b.box.checked).map((b) => b.p);
+    const chosen = rows.filter((r) => r.box.checked).map((r) => r.p);
     if (chosen.length < 2) return void (error.textContent = 'Pick at least two poems.');
     const group: Group = {
       id: newId(),
@@ -246,20 +293,25 @@ export async function makeGroupScreen(root: HTMLElement, poemId: string) {
     // the whole poem's numbers start where its first section's do
     const firstLine = firstLineOf(chosen[0]);
     if (firstLine !== 1) group.firstLine = firstLine;
-    await saveGroup(group, chosen);
+    // each section's name comes from its old title
+    const sections = chosen.map((p) => {
+      const name = nameFrom(p.title, t);
+      const next: Poem = { ...p, sectionName: name };
+      if (!name) delete next.sectionName;
+      return next;
+    });
+    await saveGroup(group, sections);
     location.hash = `#/group/${group.id}`;
   };
 
   mount(
     root,
     h('div', { class: 'row spread' }, h('h1', {}, 'Make group'), h('a', { class: 'btn', href: back }, 'Cancel')),
-    h('div', { class: 'muted' }, 'Pick the sections of one poem. They keep their practice history and are numbered in this order.'),
+    h('div', { class: 'muted' }, 'Tick the sections of one poem and put them in order. They keep their practice history.'),
     h('label', {}, 'Title of the whole poem'),
     title,
     h('label', {}, 'Sections'),
-    ...boxes.map(({ p, box }) =>
-      h('label', { class: 'check' }, box, h('span', {}, h('span', { class: 'title' }, p.title), h('span', { class: 'muted', dir: 'auto' }, ` ${p.lines[0]}`))),
-    ),
+    list,
     error,
     h('div', { class: 'row', style: 'margin-top:16px' }, h('button', { class: 'primary big', onclick: () => void save() }, 'Make group')),
   );
@@ -311,7 +363,7 @@ export async function makeSectionsScreen(root: HTMLElement, poemId: string) {
       const { section: _s, ...whole } = poem.provenance;
       group.provenance = whole;
     }
-    await reshapeSections(group, [rest], starts);
+    await reshapeSections(group, [rest], starts, breaks.names());
     location.hash = `#/group/${group.id}`;
   };
 
@@ -329,8 +381,17 @@ export async function makeSectionsScreen(root: HTMLElement, poemId: string) {
 
 // The "Sections start at lines" box and its preview of the sections it makes, for a text of `lines` whose
 // sections start now at `current` (from 0). You type the poem's own line numbers, counted from firstLine().
-// starts() gives the new starts in the practice lines, from 0, or what's wrong.
-function sectionsField(text: { lines: string[]; continues?: boolean[] }, current: number[], count: number, title: () => string, firstLine: () => number = () => 1) {
+// starts() gives the new starts in the practice lines, from 0, or what's wrong. Each section in the preview
+// has a name box; names() gives the names for starts(). A name stays with the line its section starts on,
+// so a section whose first line moves starts with no name.
+function sectionsField(
+  text: { lines: string[]; continues?: boolean[] },
+  current: number[],
+  count: number,
+  title: () => string,
+  firstLine: () => number = () => 1,
+  currentNames: (string | undefined)[] = [],
+) {
   const { lines } = text;
   const numbers = () => labels(lines.length, { continues: text.continues, firstLine: firstLine() });
   const input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Sections start at lines', placeholder: 'e.g. 1, 43, 88' });
@@ -340,6 +401,17 @@ function sectionsField(text: { lines: string[]; continues?: boolean[] }, current
   const starts = (): number[] | string => {
     const at = parseStarts(input.value, numbers());
     return typeof at === 'string' ? at : at.map((n) => n - 1);
+  };
+  // names by the practice line their section starts on
+  const named = new Map<number, string>();
+  current.forEach((s, i) => currentNames[i] && named.set(s, currentNames[i]!));
+  const names = (): (string | undefined)[] => {
+    const at = starts();
+    return typeof at === 'string' ? [] : at.map((s) => named.get(s)?.trim() || undefined);
+  };
+  const sectionHeading = (s: number, first: number, last: number) => {
+    const name = named.get(s)?.trim();
+    return name ? `${title()}, ${name}` : sectionTitle(title(), first, last);
   };
   // when the first line number changes, the typed starts move with it
   let shownFirst = firstLine();
@@ -360,7 +432,20 @@ function sectionsField(text: { lines: string[]; continues?: boolean[] }, current
             { class: 'sections' },
             ...at.map((s, k) => {
               const end = k + 1 < at.length ? at[k + 1] : lines.length;
-              return h('li', {}, h('strong', {}, sectionTitle(title(), ls[s].n, ls[end - 1].n)), h('div', { class: 'muted', dir: 'auto' }, lines[s]));
+              const heading = h('strong', {}, sectionHeading(s, ls[s].n, ls[end - 1].n));
+              const name = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Name (optional)', 'aria-label': `Name of the section starting at line ${ls[s].n}` });
+              name.value = named.get(s) ?? '';
+              name.addEventListener('input', () => {
+                if (name.value.trim()) named.set(s, name.value);
+                else named.delete(s);
+                heading.textContent = sectionHeading(s, ls[s].n, ls[end - 1].n);
+              });
+              // named sections whose first line now falls inside this one lose their names
+              const lost = current
+                .map((c, i) => ({ c, name: currentNames[i] }))
+                .filter((x) => x.name && x.c > s && x.c < end && !at.includes(x.c))
+                .map((x) => h('div', { class: 'muted' }, `“${x.name}” started at line ${ls[x.c].n}, so its name isn’t kept.`));
+              return h('li', {}, heading, h('div', { class: 'muted', dir: 'auto' }, lines[s]), name, ...lost);
             }),
           )
         : null,
@@ -371,6 +456,7 @@ function sectionsField(text: { lines: string[]; continues?: boolean[] }, current
   return {
     input,
     starts,
+    names,
     update,
     view: [
       h('label', {}, 'Sections start at lines'),
@@ -380,7 +466,7 @@ function sectionsField(text: { lines: string[]; continues?: boolean[] }, current
         { class: 'muted' },
         `${
           count > 1
-            ? 'Change these to move a break, take a number out to join two sections, or add one to split a section. Each line keeps its practice history; a past run-through still counts for a section only if it included every line the section has now.'
+            ? 'Change these to move a break, take a number out to join two sections, or add one to split a section. Each line keeps its practice history; a past run-through still counts for a section only if it included every line the section has now. A section keeps its name while its first line stays the same.'
             : `Line ${shown[0]?.n ?? 1} always starts a section. Each line keeps its practice history.`
         }${hasParts(text.continues) ? ' A section starts at the beginning of a line, never between its halves.' : ''}`,
       ),

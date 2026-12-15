@@ -87,7 +87,8 @@ A long poem kept in sections is a group. Each section is a poem in `poems` with 
 A whole-poem run-through also counts as a run-through of each section, so it updates each section's record,
 line history and attempts as well.
 
-The app keeps each section's title ("Inferno II, lines 1-42"), author and folder in step with its group, and
+The app keeps each section's title ("Inferno II, lines 1-42", or "Inferno II, opening" for a section named
+"opening"), author and folder in step with its group, and
 works out its line numbers from the sections before it, starting at the group's `firstLine`. Import does this too, so change the group, not its
 sections.
 
@@ -107,6 +108,7 @@ sections.
 | `lastTested`, `lastPassed` | string | Practice records kept by the app. Leave them as exported; leave them out of new poems. |
 | `lastFirstPassMisses`, `passStreak` | number | Practice records kept by the app, as above. |
 | `groupId`, `groupOrder` | string, number | Optional, together: the poem is section `groupOrder` (1, 2, 3…) of the group with id `groupId`. No two sections of a group share a `groupOrder`. A poem whose group isn't in `groups` shows as a separate poem. |
+| `sectionName` | string | Optional, for a section: its own name, such as `"I-III"` or `"Epigraph"`. Not empty. The app then titles it "Title, name" in place of its line numbers. A poem outside a group ignores it. |
 | `provenance` | object | Optional. Where the text came from, for poems added from a versions file ([versions-format.md](versions-format.md)): `added` (date), `file`, `base` (the version the text was built from), `accepted` (`{ version, line }` readings taken from other versions), `corrected` (indexes into `flags` of suggestions used), `edited`, `section` (`{ first, last }`: the lines of the chosen text this poem holds, when it was added as one of several sections), `recommendation`, `versions` (each version's fields except `text`) and `flags`. Leave it as exported; leave it out of new poems. |
 
 Leave `lineStats` and `attempts` exactly as exported.
@@ -161,7 +163,8 @@ reader can hold in mind as a unit:
 1. Add a group to `groups` with a new `id`, the poem's `title` and `author`, `createdAt`, and `folderId` if it
    goes in a folder (create the array if it's missing).
 2. Add each section as a poem, as above, with `groupId` set to the group's `id` and `groupOrder` to 1, 2, 3…
-   in order. Give it any title; the app retitles it "Title, lines a-b" on import.
+   in order. Give it any title; the app retitles it "Title, lines a-b" on import, or "Title, name" if you
+   give it a `sectionName`.
 
 The app can also split a poem that's already in it: **Make sections** on its page, which keeps the history.
 

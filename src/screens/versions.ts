@@ -312,6 +312,12 @@ export async function versionsScreen(root: HTMLElement) {
     // Section starts from the file, moved to match the chosen text; you can change them.
     const starts = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Sections start at lines', placeholder: 'e.g. 1, 43, 88' });
     starts.value = file.sections ? mapStarts(file.sections.map((x) => x.startLine), chosen).join(', ') : '';
+    // the file's section names, by the line each section starts on in the chosen text; a name stays with its line
+    const names = new Map<number, string>();
+    for (const x of file.sections ?? []) {
+      const at = mapStarts([x.startLine], chosen)[0];
+      if (at !== undefined && x.label?.trim() && !names.has(at)) names.set(at, x.label.trim());
+    }
 
     // The file's folder if you have one of that name, a new one if not; otherwise the folder being viewed.
     const wanted = file.folder?.trim();
@@ -329,8 +335,8 @@ export async function versionsScreen(root: HTMLElement) {
     const preview = h('div');
     const addButton = h('button', { class: 'primary big', onclick: () => void save() }, 'Add poem');
 
-    // The poems that Add will make: the whole text, or one per section, titled with its line numbers.
-    const plan = (): { title: string; section?: Section; text: ParsedText }[] | string => {
+    // The poems that Add will make: the whole text, or one per section, titled with its name or line numbers.
+    const plan = (): { title: string; section?: Section; name?: string; text: ParsedText }[] | string => {
       const parsed = parseText(text.value);
       const t = title.value.trim();
       if (!t) return 'Please enter a title.';
@@ -338,7 +344,10 @@ export async function versionsScreen(root: HTMLElement) {
       const at = parseStarts(starts.value, labels(parsed.lines.length, { continues: parsed.continues }));
       if (typeof at === 'string') return at;
       if (at.length === 1) return [{ title: t, text: parsed }];
-      return split(parsed, at).map((sec) => ({ title: sectionTitle(t, sec.first, sec.last), section: sec, text: sec.text }));
+      return split(parsed, at).map((sec) => {
+        const name = names.get(sec.first);
+        return { title: name ? `${t}, ${name}` : sectionTitle(t, sec.first, sec.last), section: sec, name, text: sec.text };
+      });
     };
 
     const update = () => {
@@ -401,6 +410,7 @@ export async function versionsScreen(root: HTMLElement) {
         ...x.text,
         createdAt: today(),
         provenance: x.section ? { ...provenance, section: { first: x.section.first, last: x.section.last } } : provenance,
+        ...(x.name && { sectionName: x.name }),
       });
       if (p.length === 1) {
         const poem = poemOf(p[0]);
@@ -445,7 +455,7 @@ export async function versionsScreen(root: HTMLElement) {
       h('div', { class: 'muted' }, 'You can still correct the text here. Going back discards edits to it.'),
       h('label', {}, 'Sections start at lines'),
       starts,
-      h('div', { class: 'muted' }, 'Leave empty to add the poem whole. With sections, it’s added as one poem in sections, each practiced on its own and titled with its line numbers.'),
+      h('div', { class: 'muted' }, 'Leave empty to add the poem whole. With sections, it’s added as one poem in sections, each practiced on its own and titled with its name from the file or its line numbers.'),
       preview,
       error,
       h('div', { class: 'row', style: 'margin-top:16px' }, addButton),
