@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   combine,
+  finishedSections,
   groupOffers,
   groupStatus,
   lineRanges,
@@ -132,6 +133,20 @@ describe('groups', () => {
     expect(a.attempt.lines).toBeUndefined();
     expect(b.poem).toMatchObject({ lastTested: '2026-12-12', lastPassed: '2026-12-12', passStreak: 5 });
     expect(b.lineStats.map((st) => st.lastOutcome)).toEqual(['hit', 'hit']);
+  });
+
+  it('finds the sections a stopped whole-poem run has finished', () => {
+    const sections = [poem('a', 3), poem('b', 2), poem('c', 4)];
+    const { starts } = combine(sections);
+    expect(finishedSections(sections, starts, 0)).toEqual([]);
+    expect(finishedSections(sections, starts, 2)).toEqual([]);
+    expect(finishedSections(sections, starts, 3)).toEqual([0]);
+    expect(finishedSections(sections, starts, 4)).toEqual([0]);
+    expect(finishedSections(sections, starts, 5)).toEqual([0, 1]);
+    // a miss in a finished section counts there; one in the section in progress is left out
+    const runs = sectionRuns(sections, starts, [1, 6]);
+    expect(runs[0].firstPassMisses).toEqual([1]);
+    expect(runs[1].firstPassMisses).toEqual([]);
   });
 
   it('joins the sections into one text', () => {

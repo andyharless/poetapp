@@ -17,7 +17,8 @@ and there is no account or server: your poems and practice history are stored on
 - **Practice line by line.** The app shows up to five preceding lines (or the title, at the start of the poem,
   or the end of the previous section, at the start of a section) as a cue. You recall the next line, tap **Reveal**, and mark it **Got it** or **Missed**.
 - **Review what you missed.** After the run-through, the lines you missed are asked again, repeating until
-  you have got each one right.
+  you have got each one right. Your results are saved before the review starts, so quitting the review keeps
+  them.
 - **Drill just the weak spots.** Besides the whole poem, you can practice only the lines missed on the last
   whole-poem run-through, or only the lines missed when last tried (which differs once you have
   drilled some of them). Each line keeps its usual cue. Drills update the lines' history but don't count as a
@@ -43,7 +44,8 @@ and there is no account or server: your poems and practice history are stored on
   the whole poem. Rename, move, ungroup or delete the whole poem from its page. Sections added before 0.13.0
   can be grouped with one tap, keeping their history. **Practice transitions** drills the first lines of each
   section, cued by the end of the one before, and **Practice whole poem** runs through every section in order;
-  a clean whole-poem run passes every section.
+  a clean whole-poem run passes every section. Quit partway through a whole-poem run to save the sections
+  you've finished, each as a run-through of that section.
   **Make sections** splits any poem the same way, and the whole poem's **Edit** moves, joins or splits
   sections; lines keep their history.
 - **Duplicate a poem** from its page, for example to make a section of it by hand. The copy has no practice

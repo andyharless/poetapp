@@ -6,6 +6,16 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.17.0 — 2026-12-15
+
+- **Stop a whole-poem run partway.** On a poem in sections, **Quit** during **Practice whole poem** now asks
+  whether to save the sections you've finished. Each finished section counts as a run-through of it, as if
+  you'd practiced it on its own. The section you're in, the ones after it and the whole poem's own record stay
+  as they were. **Keep going** goes back to the run, and **Stop without saving** leaves as before.
+- **Quitting the review keeps your results.** In any practice, the results are saved as soon as every line
+  has had its first try, since only the first try counts. Quitting during the review of missed lines no longer
+  throws the run away.
+
 ## 0.16.1 — 2026-12-13
 
 - **Sections start at lines** now opens the full keyboard on iPhone, so you can type commas between the

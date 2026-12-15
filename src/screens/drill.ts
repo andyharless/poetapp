@@ -15,14 +15,22 @@ export interface DrillOptions {
   lead: (line: number) => { title?: string; previous?: string[] };
   cue: (line: number) => number[]; // the lines shown as its cue
   number: (line: number) => number; // a line's number, from 1, in the list of misses
+  // Saved as soon as the first pass ends, since the review that follows doesn't change the results.
   save: (s: Session) => Promise<void>;
+  // When you quit partway through the first pass: what could be kept, if anything, and how to keep it.
+  stopEarly?: (s: Session) => { offer: string; save: () => Promise<void> } | undefined;
 }
 
 export function drill(root: HTMLElement, o: DrillOptions) {
   let session: Session = createSession(o.asked);
   let revealed = false;
   let saved = false;
+  // the offer to keep part of the run, while you're deciding whether to stop
+  let stopping: { offer: string; save: () => Promise<void> } | undefined;
+  let busy = false;
 
+  // Only the first pass counts, so the results are saved the moment it ends, before any review. Quitting
+  // the review then keeps them.
   const finish = async () => {
     if (saved) return;
     saved = true;
@@ -33,8 +41,28 @@ export function drill(root: HTMLElement, o: DrillOptions) {
   const mark = (correct: boolean) => {
     session = answer(session, correct);
     revealed = false;
-    if (session.phase === 'done') void finish();
+    if (session.phase !== 'first') void finish();
     render();
+  };
+
+  const quit = () => {
+    const offer = session.phase === 'first' ? o.stopEarly?.(session) : undefined;
+    if (!offer) return void (location.hash = o.back);
+    stopping = offer;
+    render();
+  };
+
+  const keepGoing = () => {
+    stopping = undefined;
+    render();
+  };
+
+  const saveAndStop = async () => {
+    if (!stopping || busy) return;
+    busy = true;
+    render();
+    await stopping.save();
+    location.hash = o.back;
   };
 
   const reveal = () => {
@@ -49,7 +77,10 @@ export function drill(root: HTMLElement, o: DrillOptions) {
     // let a focused button or link handle its own keys
     if ((e.target as Element | null)?.closest?.('button, a, input, textarea, select')) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (key === 'Escape') location.hash = o.back;
+    if (stopping) {
+      if (key !== 'Escape') return;
+      keepGoing();
+    } else if (key === 'Escape') quit();
     else if (session.phase === 'done') return;
     else if (!revealed && (key === ' ' || key === 'Enter')) reveal();
     else if (revealed && (key === 'ArrowRight' || key === 'g')) mark(true);
@@ -64,8 +95,30 @@ export function drill(root: HTMLElement, o: DrillOptions) {
     : h('div', { class: 'muted key-hint' }, 'Keys: Space reveal · ← Missed · → Got it · Esc quit');
 
   const render = () => {
-    const back = h('a', { class: 'btn', href: o.back }, session.phase === 'done' ? 'Done' : 'Quit');
+    const back = session.phase === 'done' ? h('a', { class: 'btn', href: o.back }, 'Done') : h('button', { onclick: quit }, 'Quit');
     const asked = session.lines.length;
+
+    if (stopping) {
+      mount(
+        root,
+        h('div', { class: 'row spread' }, h('h1', {}, o.heading)),
+        h('h2', {}, 'Stop here?'),
+        h('p', {}, stopping.offer),
+        h(
+          'div',
+          { class: 'row' },
+          h('button', { class: 'primary big', disabled: busy, onclick: () => void saveAndStop() }, busy ? 'Saving…' : 'Save and stop'),
+        ),
+        h(
+          'div',
+          { class: 'row', style: 'align-items:stretch' },
+          h('button', { class: 'big choice', disabled: busy, onclick: keepGoing }, 'Keep going'),
+          h('button', { class: 'big choice', disabled: busy, onclick: () => void (location.hash = o.back) }, 'Stop without saving'),
+        ),
+        isTouchDevice() ? null : h('div', { class: 'muted key-hint' }, 'Esc keeps going'),
+      );
+      return;
+    }
 
     if (session.phase === 'done') {
       const missed = session.firstPassMisses;
@@ -102,6 +155,7 @@ export function drill(root: HTMLElement, o: DrillOptions) {
         { class: 'banner' },
         reviewing ? `Review: ${session.queue.length} line${session.queue.length === 1 ? '' : 's'} to go` : o.banner(line, session),
       ),
+      reviewing && saved ? h('div', { class: 'muted', style: 'text-align:center' }, 'Your results are saved, so you can quit the review any time.') : null,
       lead.title ? h('div', { class: 'cue' }, lead.title) : null,
       // the end of the previous section, dimmed, then a gap for the section break
       ...(lead.previous ?? []).map((t) => h('div', { class: 'cue previous', dir: 'auto' }, t)),
