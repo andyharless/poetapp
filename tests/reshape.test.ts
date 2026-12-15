@@ -123,4 +123,15 @@ describe('reshape', () => {
     const whole = reshape([history(y), history(poem('z', 1, { breakBefore: [false] }))], [0], ids);
     expect('continues' in whole.sections[0].poem).toBe(false);
   });
+
+  it('keeps a section’s name only while its first line stays put', () => {
+    const named = () => [history(poem('a', 4, { sectionName: 'I' })), history(poem('b', 3, { sectionName: 'II' }))];
+    const moved = reshape(named(), [0, 5], ids);
+    expect(moved.sections.map((s) => s.poem.sectionName)).toEqual(['I', undefined]);
+    expect('sectionName' in moved.sections[1].poem).toBe(false);
+    const split = reshape(named(), [0, 2, 4], ids);
+    expect(split.sections.map((s) => s.poem.sectionName)).toEqual(['I', undefined, 'II']);
+    const merged = reshape(named(), [0], ids);
+    expect(merged.sections.map((s) => s.poem.sectionName)).toEqual(['I']);
+  });
 });

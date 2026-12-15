@@ -166,12 +166,14 @@ break present in one version and not the other also counts as a difference.
 
 For long poems, where to split them into sections of about 50 lines or fewer. `startLine` counts the
 non-blank lines of the recommended base version, from 1, in increasing order; the first is 1. `label` is
-optional and not used by the app yet.
+optional: the section's name, such as `"I"` or `"Proem"`.
 
 When you add the poem, Rhapsode fills in **Sections start at lines** from these, moved to match the text you
 chose (taking a reading that adds or removes lines shifts later starts). You can change them there. The poem
-is added as one poem in sections, each section practiced on its own and titled with its line numbers, such as
-"Inferno II, lines 1-42". A section's page numbers lines to match the whole poem.
+is added as one poem in sections, each section practiced on its own and titled with its label, such as
+"Inferno II, I", or without one, its line numbers, such as "Inferno II, lines 1-42". A label stays with the
+line its section starts on: if you move that start, the section is titled by its line numbers. A section's
+page numbers lines to match the whole poem.
 
 ## What the checker reports
 

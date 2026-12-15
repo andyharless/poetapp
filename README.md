@@ -42,14 +42,21 @@ and there is no account or server: your poems and practice history are stored on
 - **Split long poems into sections.** When adding a poem from a versions file, list the lines where sections
   start (an AI can propose them in the file). The poem is added as one poem in sections: one row in the poem
   list, with a page listing its sections and suggesting which to practice next. Each section is practiced on
-  its own, is titled with its line numbers, such as "Inferno II, lines 1-42", and numbers its lines to match
-  the whole poem. Rename, move, ungroup or delete the whole poem from its page. Sections added before 0.13.0
+  its own, is titled with its line numbers, such as "Inferno II, lines 1-42", or with its own name, such as
+  "Inferno II, Proem", and numbers its lines to match the whole poem. Rename, move, ungroup or delete the whole poem from its page. Sections added before 0.13.0
   can be grouped with one tap, keeping their history. **Practice transitions** drills the first lines of each
   section, cued by the end of the one before, and **Practice whole poem** runs through every section in order;
   a clean whole-poem run passes every section. Quit partway through a whole-poem run to save the sections
   you've finished, each as a run-through of that section.
   **Make sections** splits any poem the same way, and the whole poem's **Edit** moves, joins or splits
   sections; lines keep their history. Sections start on whole lines, never between a line's halves.
+- **Name sections.** Give a section a name, such as "I-III" or "Epigraph", on the whole poem's **Edit**, on
+  the section's own **Edit**, or in a versions file's section labels. A section keeps its name while its first
+  line stays the same.
+- **Make group** joins separate poems by the same author as the sections of one poem, keeping their history.
+  It ticks the ones whose titles start like the poem you began from, puts them in its best guess at their
+  order (line numbers, then numbers or Roman numerals), and lets you move them up and down. A poem titled
+  "Ode, II" becomes the section "II" of "Ode".
 - **Pair lines as halves.** For lines divided by hand into halves, one per line, this pairs every two lines
   as the halves of one line, keeping each half's history.
 - **Duplicate a poem** from its page, for example to make a section of it by hand. The copy has no practice
