@@ -1,7 +1,43 @@
 // A text's line numbers, taken from the poem rather than from the list of practice lines. A practice line
 // marked as continuing the one before (the second half of a long line, entered as "first half | second half")
 // shares that line's number, and the numbers can start at any line, for a passage such as lines 390-502.
-// Every screen numbers lines with these functions. No DOM.
+// An epigraph before the poem starts below 1, such as at -3, and the count skips 0: -3, -2, -1, 1, 2. There is
+// no line 0; think of it as the unseen mark where the poem itself begins. Every screen numbers lines with these
+// functions. No DOM.
+
+// Whether n can be a line number: any whole number but 0.
+export function isLineNumber(n: number): boolean {
+  return Number.isInteger(n) && n !== 0;
+}
+
+// The line `k` lines after line n (before it, for k below 0), skipping 0.
+export function afterLines(n: number, k: number): number {
+  const m = n + k;
+  if (n < 0 && m >= 0) return m + 1;
+  if (n > 0 && m <= 0) return m - 1;
+  return m;
+}
+
+// How many lines after `first` line n comes: the k for which afterLines(first, k) is n.
+export function linesAfter(first: number, n: number): number {
+  const k = n - first;
+  if (first < 0 && n > 0) return k - 1;
+  if (first > 0 && n < 0) return k + 1;
+  return k;
+}
+
+// A typed line number: "-3", or with a typographic minus or dash, "−3". Undefined if it isn't one.
+export function readLineNumber(text: string): number | undefined {
+  const t = text.trim().replace(/^[−–—]/, '-');
+  if (!/^[-+]?\d+$/.test(t)) return undefined;
+  const n = Number(t);
+  return isLineNumber(n) ? n : undefined;
+}
+
+// "1-42"; with a number below 1, "to" keeps the minus signs apart: "-3 to -1"
+export function rangeText(first: number, last: number): string {
+  return first < 0 || last < 0 ? `${first} to ${last}` : `${first}-${last}`;
+}
 
 export interface Numbering {
   continues?: boolean[]; // parallel to the practice lines; absent means no line continues another
@@ -17,13 +53,13 @@ export interface LineLabel {
 // The label of each of `count` practice lines. The first is always `firstLine`, whatever its mark says.
 export function labels(count: number, { continues, firstLine = 1 }: Numbering = {}): LineLabel[] {
   const out: LineLabel[] = [];
-  let n = firstLine;
+  let n = firstLine || 1;
   let part = 0;
   for (let i = 0; i < count; i++) {
     if (i > 0) {
       if (continues?.[i]) part++;
       else {
-        n++;
+        n = afterLines(n, 1);
         part = 0;
       }
     }

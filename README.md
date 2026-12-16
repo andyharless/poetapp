@@ -17,7 +17,8 @@ and there is no account or server: your poems and practice history are stored on
   **Halve lines** suggests where (at punctuation or the gap nearest the middle), and **Divide prose** cuts
   prose, which has no lines of its own, into lines of about 50 characters at sentence and clause ends. Both
   work on the selected lines, if any, and you can move the breaks or undo. A passage can start its numbers at
-  any line, such as 390. You can edit a poem later. Practice history stays
+  any line, such as 390. An epigraph at the start of a poem can be numbered below 1: start a 3-line epigraph
+  at -3, and it runs -3, -2, -1, with the poem itself starting at line 1 (there's no line 0). You can edit a poem later. Practice history stays
   with lines that are unchanged or edited in place, such as a typo fix.
 - **Practice line by line.** The app shows up to five preceding lines (or the title, at the start of the poem,
   or the end of the previous section, at the start of a section) as a cue. You recall the next line, tap **Reveal**, and mark it **Got it** or **Missed**.

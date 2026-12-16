@@ -6,6 +6,15 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.22.0 — 2026-12-16
+
+- **Epigraphs before line 1.** A poem's first line number can be below 1, so an epigraph keeps the poem's
+  own numbering: start a 3-line epigraph at -3 and it runs -3, -2, -1, with the poem starting at line 1.
+  There's no line 0. This works for a single poem and for a poem in sections, where an epigraph section is
+  titled with its numbers, such as "lines -3 to -1", or with a name such as Epigraph.
+- The **First line number** box now opens the full keyboard on a phone, since the number pad may have no
+  minus sign. A typographic minus (−) works too.
+
 ## 0.21.0 — 2026-12-15
 
 - **Divide prose and long lines.** Under the text on Add, Edit and a versions file's review, **Divide prose**

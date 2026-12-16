@@ -1,4 +1,5 @@
 import { h } from '../dom';
+import { rangeText } from '../numbering';
 import type { Provenance } from '../model';
 import type { PoemVersion, VersionFlag } from '../versions';
 
@@ -55,7 +56,7 @@ export function provenanceView(p: Provenance) {
   const corrected = new Set(p.corrected ?? []);
   const how = [
     `Added ${p.added}${p.file ? ` from ${p.file}` : ''}, based on version ${p.base}`,
-    p.section ? `lines ${p.section.first}-${p.section.last} of the chosen text` : '',
+    p.section ? `lines ${rangeText(p.section.first, p.section.last)} of the chosen text` : '',
     accepted.length ? `with ${accepted.map((a) => `${a.version}’s reading at line ${a.line}`).join(', ')}` : '',
     corrected.size ? `${corrected.size} suggested correction${corrected.size === 1 ? '' : 's'}` : '',
     p.edited ? 'edited by hand' : '',

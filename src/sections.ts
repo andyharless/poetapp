@@ -1,11 +1,11 @@
 import type { Composed } from './compare';
-import { labels, stored, type LineLabel } from './numbering';
+import { labels, rangeText, readLineNumber, stored, type LineLabel } from './numbering';
 import type { ParsedText } from './parse';
 
 // Splitting a poem into sections, each added as its own poem titled with its line numbers. No DOM.
 
 export interface Section {
-  first: number; // line numbers in the whole poem, from 1
+  first: number; // line numbers in the whole poem (src/numbering.ts)
   last: number;
   text: ParsedText;
 }
@@ -37,9 +37,9 @@ export function parseStarts(input: string, text: number | LineLabel[]): number[]
   const parts = input.split(/[\s,;]+/).filter(Boolean);
   const starts = new Set([1]);
   for (const p of parts) {
-    const n = Number(p);
-    if (!Number.isInteger(n) || n < 1) return `“${p}” isn’t a line number.`;
-    if (n < first || n > last) return first === 1 ? `The text has only ${last} lines.` : `The text has lines ${first}-${last}.`;
+    const n = readLineNumber(p);
+    if (n === undefined) return p.trim() === '0' ? 'There’s no line 0: line -1 comes just before line 1.' : `“${p}” isn’t a line number.`;
+    if (n < first || n > last) return first === 1 ? `The text has only ${last} lines.` : `The text has lines ${rangeText(first, last)}.`;
     starts.add(index.get(n)!);
   }
   return [...starts].sort((a, b) => a - b);
@@ -63,5 +63,5 @@ export function split(text: ParsedText, starts: number[], firstLine = 1): Sectio
 }
 
 export function sectionTitle(title: string, first: number, last: number): string {
-  return first === last ? `${title}, line ${first}` : `${title}, lines ${first}-${last}`;
+  return first === last ? `${title}, line ${first}` : `${title}, lines ${rangeText(first, last)}`;
 }

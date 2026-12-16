@@ -273,3 +273,28 @@ describe('groups', () => {
     expect(first.removedGroups).toEqual([]);
   });
 });
+
+describe('epigraphs in groups', () => {
+  it('numbers an epigraph section below 1 and the poem from 1', () => {
+    const epigraph = poem('e', 3, { sectionName: 'Epigraph' });
+    const body = poem('b', 4);
+    expect(lineRanges([epigraph, body], -3)).toEqual([
+      { first: -3, last: -1 },
+      { first: 1, last: 4 },
+    ]);
+    const titles = renumbered({ ...group, firstLine: -3 }, [{ ...poem('x', 2) }, body]).map((p) => p.title);
+    expect(titles).toEqual(['Inferno II, lines -3 to -2', 'Inferno II, lines -1 to 3']);
+  });
+
+  it('reads section titles with numbers below 1', () => {
+    expect(parseSectionTitle('Inferno II, lines -3 to -1')).toEqual({ base: 'Inferno II', first: -3, last: -1 });
+    expect(parseSectionTitle('Inferno II, lines -2-5')).toEqual({ base: 'Inferno II', first: -2, last: 5 });
+    expect(parseSectionTitle('Inferno II, line −4')).toEqual({ base: 'Inferno II', first: -4, last: -4 });
+    expect(parseSectionTitle('Inferno II, lines 0-3')).toBeUndefined();
+  });
+
+  it('offers to group an epigraph with the lines after it, across the missing 0', () => {
+    const offers = groupOffers([poem('a', 2, { title: 'Lycidas, lines -2 to -1' }), poem('b', 2, { title: 'Lycidas, lines 1-2' })], new Set());
+    expect(offers.map((o) => [o.title, o.firstLine, o.sections.map((p) => p.id)])).toEqual([['Lycidas', -2, ['a', 'b']]]);
+  });
+});

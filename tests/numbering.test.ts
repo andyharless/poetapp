@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasParts, labelText, labels, lineName, linesText, pairHalves, poemLineCount, stored } from '../src/numbering';
+import { afterLines, hasParts, isLineNumber, labelText, labels, lineName, linesAfter, linesText, pairHalves, poemLineCount, rangeText, readLineNumber, stored } from '../src/numbering';
 
 describe('numbering', () => {
   it('numbers practice lines from 1 when no line is divided', () => {
@@ -68,5 +68,40 @@ describe('pairHalves', () => {
     expect(r.continues).toEqual([false, true, false, false, true, false]);
     expect(r.left).toEqual([2, 5]);
     expect(r.endsUnpaired).toEqual([0]);
+  });
+});
+
+describe('epigraphs before line 1', () => {
+  it('counts up from below 1, skipping 0', () => {
+    expect(labels(5, { firstLine: -3 }).map((l) => l.n)).toEqual([-3, -2, -1, 1, 2]);
+    expect(labels(4, { firstLine: -1, continues: [false, true, false, true] }).map(labelText)).toEqual(['-1', '-1b', '1', '1b']);
+  });
+
+  it('steps through line numbers without a line 0', () => {
+    expect(afterLines(-1, 1)).toBe(1);
+    expect(afterLines(-3, 5)).toBe(3);
+    expect(afterLines(2, -3)).toBe(-2);
+    expect(afterLines(390, 2)).toBe(392);
+    expect(linesAfter(-3, 2)).toBe(4);
+    expect(linesAfter(2, -2)).toBe(-3);
+    expect(linesAfter(1, 43)).toBe(42);
+  });
+
+  it('reads typed line numbers, minus signs and dashes included', () => {
+    expect(readLineNumber('-3')).toBe(-3);
+    expect(readLineNumber(' −12 ')).toBe(-12);
+    expect(readLineNumber('–2')).toBe(-2);
+    expect(readLineNumber('390')).toBe(390);
+    expect(readLineNumber('0')).toBeUndefined();
+    expect(readLineNumber('1.5')).toBeUndefined();
+    expect(readLineNumber('3-')).toBeUndefined();
+    expect(isLineNumber(-1)).toBe(true);
+    expect(isLineNumber(0)).toBe(false);
+  });
+
+  it('writes ranges with “to” when a number is below 1', () => {
+    expect(rangeText(1, 42)).toBe('1-42');
+    expect(rangeText(-3, 12)).toBe('-3 to 12');
+    expect(rangeText(-5, -2)).toBe('-5 to -2');
   });
 });

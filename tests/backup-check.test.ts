@@ -45,6 +45,7 @@ describe('checkBackup', () => {
 
   it('checks divided lines and first line numbers', () => {
     expect(checkBackup(backup({ poems: [poem({ continues: [false, true], firstLine: 390 })] }))).toEqual([]);
+    expect(checkBackup(backup({ poems: [poem({ firstLine: -3 })] }))).toEqual([]);
     expect(messages(checkBackup(backup({ poems: [poem({ continues: [true] })] })), 'error')[0]).toMatch(/"continues" must be an array of 2/);
     expect(messages(checkBackup(backup({ poems: [poem({ continues: [true, false] })] })), 'warning')[0]).toMatch(/first line should be false/);
     expect(messages(checkBackup(backup({ poems: [poem({ firstLine: 0 })] })), 'error')[0]).toMatch(/"firstLine" must be a whole number/);

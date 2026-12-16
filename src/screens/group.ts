@@ -2,14 +2,14 @@ import { deleteGroup, getGroup, getPoem, listFolders, listGroups, listPoems, mer
 import { h, mount } from '../dom';
 import { byName } from '../folders';
 import { baseTitle, belongsTo, combine, firstLineOf, groupable, groupStatus, lineRanges, mergeInto, nameFrom, nextSection, placeAdditions, sectionOrder, sectionsOf, statedFirstLine, unpassed, type Addition } from '../groups';
-import { hasParts, labels, pairHalves, poemLineCount, stored } from '../numbering';
+import { afterLines, hasParts, labels, linesAfter, pairHalves, poemLineCount, rangeText, readLineNumber, stored } from '../numbering';
 import { describe, startsOf } from '../reshape';
 import { parseStarts, sectionTitle } from '../sections';
 import { newId, today, type Group, type Poem } from '../model';
 import { streakText } from '../session';
 import { provenanceView } from './sources';
 
-const linesText = (first: number, last: number) => (first === last ? `Line ${first}` : `Lines ${first}-${last}`);
+const linesText = (first: number, last: number) => (first === last ? `Line ${first}` : `Lines ${rangeText(first, last)}`);
 
 // A long poem's page: its sections in order, what to practice next, and the group's own buttons.
 export async function groupScreen(root: HTMLElement, id: string) {
@@ -540,9 +540,15 @@ function sectionsField(
   // when the first line number changes, the typed starts move with it
   let shownFirst = firstLine();
   const update = () => {
-    const delta = firstLine() - shownFirst;
+    const was = shownFirst;
     shownFirst = firstLine();
-    if (delta !== 0) input.value = input.value.replace(/\d+/g, (d) => String(Number(d) + delta));
+    // each start keeps its place in the poem: as many lines after the first line as before
+    if (shownFirst !== was) {
+      input.value = input.value.replace(/[-−–]?\d+/g, (d) => {
+        const n = readLineNumber(d);
+        return n === undefined ? d : String(afterLines(shownFirst, linesAfter(was, n)));
+      });
+    }
     const at = starts();
     if (typeof at === 'string') return void mount(preview, h('div', { class: 'error' }, at));
     const ls = numbers();
@@ -599,16 +605,17 @@ function sectionsField(
   };
 }
 
-// The "First line number" box, for a passage that doesn't start at line 1. number() gives the number, or
-// what's wrong.
+// The "First line number" box, for a passage that doesn't start at line 1, or a poem whose epigraph comes
+// before line 1. It opens the full keyboard, since a phone's number pad may have no minus sign. number()
+// gives the number, or what's wrong.
 export function firstLineField(current: number) {
-  const input = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'First line number', placeholder: '1' });
+  const input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'First line number', placeholder: '1' });
   if (current !== 1) input.value = String(current);
   const number = (): number | string => {
     const t = input.value.trim();
     if (t === '') return 1;
-    const n = Number(t);
-    return Number.isInteger(n) && n >= 1 ? n : `“${t}” isn’t a line number.`;
+    if (t === '0') return 'There’s no line 0: line -1 comes just before line 1.';
+    return readLineNumber(t) ?? `“${t}” isn’t a line number.`;
   };
   return {
     input,
@@ -616,7 +623,7 @@ export function firstLineField(current: number) {
     view: [
       h('label', {}, 'First line number'),
       input,
-      h('div', { class: 'muted' }, 'For a passage that starts partway through a poem, such as at line 390. Leave it empty for line 1.'),
+      h('div', { class: 'muted' }, 'For a passage that starts partway through a poem, such as at line 390, or an epigraph before line 1: a 3-line epigraph starts at -3, since there’s no line 0. Leave it empty for line 1.'),
     ],
   };
 }
@@ -639,7 +646,7 @@ export async function pairAsHalves(group: Group | undefined, sections: Poem[]): 
     const k = r.endsUnpaired[0];
     const ranges = lineRanges(sections, group?.firstLine);
     alert(
-      `Section ${k + 1} (lines ${ranges[k].first}-${ranges[k].last}) has an odd number of lines, so its last line would have no second half. Move the break after it by one line in Edit, then pair the lines.`,
+      `Section ${k + 1} (lines ${rangeText(ranges[k].first, ranges[k].last)}) has an odd number of lines, so its last line would have no second half. Move the break after it by one line in Edit, then pair the lines.`,
     );
     return false;
   }

@@ -1,5 +1,5 @@
 import type { Group, Poem } from './model';
-import { labels, type LineLabel } from './numbering';
+import { afterLines, labels, type LineLabel } from './numbering';
 import { sectionTitle } from './sections';
 import { allLines, createSession, type Session } from './session';
 
@@ -35,8 +35,8 @@ export function sectionLabels(sections: Poem[], firstLine = 1): LineLabel[][] {
 export function lineRanges(sections: Poem[], firstLine = 1): { first: number; last: number }[] {
   let next = firstLine;
   return sectionLabels(sections, firstLine).map((ls) => {
-    if (ls.length === 0) return { first: next, last: next - 1 };
-    next = ls.at(-1)!.n + 1;
+    if (ls.length === 0) return { first: next, last: afterLines(next, -1) };
+    next = afterLines(ls.at(-1)!.n, 1);
     return { first: ls[0].n, last: ls.at(-1)!.n };
   });
 }
@@ -196,13 +196,15 @@ export function belongsTo(title: string, groupTitle: string): boolean {
   return (parseSectionTitle(title)?.base ?? '').toLowerCase() === base || t.startsWith(`${base}, `);
 }
 
-// The base title and line numbers of a section title like "Inferno II, lines 1-42" or "…, line 142".
+// The base title and line numbers of a section title like "Inferno II, lines 1-42", "…, line 142", or for an
+// epigraph "…, lines -3 to -1" (src/numbering.ts).
 export function parseSectionTitle(title: string): { base: string; first: number; last: number } | undefined {
-  const m = /^(.*\S),\s+lines?\s+(\d+)(?:\s*[-–]\s*(\d+))?$/.exec(title.trim());
+  const m = /^(.*\S),\s+lines?\s+([-−]?\d+)(?:\s*(?:[-–]|\s+to\s+)\s*([-−]?\d+))?$/.exec(title.trim());
   if (!m) return undefined;
-  const first = Number(m[2]);
-  const last = m[3] ? Number(m[3]) : first;
-  return last >= first ? { base: m[1], first, last } : undefined;
+  const num = (s: string) => Number(s.replace('−', '-'));
+  const first = num(m[2]);
+  const last = m[3] ? num(m[3]) : first;
+  return last >= first && first !== 0 && last !== 0 ? { base: m[1], first, last } : undefined;
 }
 
 // A set of separate poems that look like the sections of one poem, as 0.12.0 added them: titles like
@@ -232,7 +234,7 @@ export function groupOffers(poems: Poem[], groupIds: Set<string>): GroupOffer[] 
   for (const [key, set] of sets) {
     if (set.items.length < 2) continue;
     const items = [...set.items].sort((a, b) => a.first - b.first);
-    if (items.some((x, i) => i > 0 && x.first !== items[i - 1].last + 1)) continue;
+    if (items.some((x, i) => i > 0 && x.first !== afterLines(items[i - 1].last, 1))) continue;
     offers.push({ key, title: set.title, author: set.author, firstLine: items[0].first, sections: items.map((x) => x.p) });
   }
   return offers.sort((a, b) => a.title.localeCompare(b.title));
