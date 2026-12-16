@@ -48,3 +48,21 @@ describe('sections', () => {
     expect(mapStarts([1, 3, 4], chosen)).toEqual([1, 4, 5]);
   });
 });
+
+describe('sections with an epigraph', () => {
+  const ls = labels(6, { firstLine: -2 });
+
+  it('reads starts below 1 and refuses line 0', () => {
+    expect(parseStarts('-2, 1, 3', ls)).toEqual([1, 3, 5]);
+    expect(parseStarts('−1', ls)).toEqual([1, 2]);
+    expect(parseStarts('0', ls)).toBe('There’s no line 0: line -1 comes just before line 1.');
+    expect(parseStarts('-3', ls)).toBe('The text has lines -2 to 4.');
+  });
+
+  it('titles the sections with their line numbers', () => {
+    const text = parseText('a\nb\nc\nd\ne\nf');
+    const [epigraph, rest] = split(text, [1, 3], -2);
+    expect([epigraph.first, epigraph.last, rest.first, rest.last]).toEqual([-2, -1, 1, 4]);
+    expect(sectionTitle('Lycidas', epigraph.first, epigraph.last)).toBe('Lycidas, lines -2 to -1');
+  });
+});

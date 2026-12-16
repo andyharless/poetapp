@@ -79,7 +79,7 @@ A long poem kept in sections is a group. Each section is a poem in `poems` with 
 | `title` | string | Required, not empty: the whole poem's title, such as "Inferno II". |
 | `author` | string | May be `""`. |
 | `folderId` | string | Optional, as for poems. |
-| `firstLine` | number | Optional: the number of the first section's first line, for a passage that doesn't start at line 1, such as `390`. Leave it out for 1. |
+| `firstLine` | number | Optional: the number of the first section's first line, for a passage that doesn't start at line 1, such as `390`, or for an epigraph before line 1, such as `-3`. Any whole number but 0: numbering skips 0, so `-3` gives -3, -2, -1, 1, 2. Leave it out for 1. |
 | `createdAt` | string | Date added, `YYYY-MM-DD`. |
 | `provenance` | object | Optional: where the whole text came from, as for poems but without `section`. Leave it as exported. |
 | `lastTested`, `lastFirstPassMisses`, `lastPassed`, `passStreak` | string, number | Optional: the whole poem's own record, from whole-poem run-throughs, kept like a poem's. The app maintains these; leave them as exported and leave them out of new groups. |
@@ -102,7 +102,7 @@ sections.
 | `lines` | string[] | One entry per line to memorize, in order. No empty entries, no line breaks inside one. |
 | `breakBefore` | boolean[] | Same length as `lines`. `true` where a stanza break (a blank line) comes before that line. The first entry is `false`. |
 | `continues` | boolean[] | Optional, same length as `lines`. `true` where that entry is a later part of the line before it, such as the second half of a long line that is memorized in halves; it shares that line's number. The first entry is `false`. Leave it out when no line is divided. |
-| `firstLine` | number | Optional: the number of the first line, for a passage that doesn't start at line 1, such as `390`. Leave it out for 1. A section in a group ignores it; its numbers follow the group's. |
+| `firstLine` | number | Optional: the number of the first line, for a passage that doesn't start at line 1, such as `390`, or for an epigraph before line 1, such as `-3` (any whole number but 0; numbering skips 0). Leave it out for 1. A section in a group ignores it; its numbers follow the group's. |
 | `createdAt` | string | Date added, `YYYY-MM-DD`. |
 | `folderId` | string | Optional. The `id` of a folder in `folders`; leave it out for Unfiled. |
 | `lastTested`, `lastPassed` | string | Practice records kept by the app. Leave them as exported; leave them out of new poems. |
