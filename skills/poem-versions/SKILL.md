@@ -13,7 +13,7 @@ several versions of the poem from cited sources, find where they differ, and say
 The format is specified in `docs/versions-format.md` in the Rhapsode repository
 (<https://github.com/andyharless/poetapp>). Read it before writing a file. These instructions work for any AI
 assistant; if you can't use skills, just follow this file. [example-prompt.md](example-prompt.md) shows how the
-owner typically asks.
+owner typically asks, for several kinds of poem.
 
 ## Rules
 
@@ -33,8 +33,8 @@ owner typically asks.
    owner named one. If the poem has well-known variant forms (a revised version, a different first edition),
    find out which the owner wants, or gather both.
 
-2. **Collect versions.** Aim for two to four that are as independent as possible: different editions rather
-   than several websites copying the same text.
+2. **Collect versions.** Where the poem has more than one, aim for two to four that are as independent as
+   possible: different editions rather than several websites copying the same text.
    - Good sources: Project Gutenberg and other scans of printed editions (note the edition and editor);
      Wikisource (note the edition it transcribes); the Poetry Foundation; Representative Poetry Online;
      Bartleby; university and library sites; the author's estate or publisher.
@@ -43,8 +43,16 @@ owner typically asks.
    - Files the owner supplies are versions too: use the file name as `source`, and no `url`.
    - For each, record `source` (site and edition), `url`, `published` (year of the text, as precisely as
      known) and `retrieved` (today's date).
-   - If you can find only one version, that's fine: write a file with one version and say why in the
-     recommendation.
+   - **Find out which kind of poem it is before you gather more.** Many poems have one text that every good
+     edition prints. Others have one good text and copies with typos or scanning errors, often just one bad
+     copy. Others have real versions: the author's revisions, or editions that disagree. Check three or four
+     reliable sources first, and gather more only if they differ.
+   - Include a version only if its text differs from the others, or it's the reliable source that settles a
+     difference. Copies of one text, or of one web page, are one version, however many sites carry them. Of
+     several bad copies that share a mistake, include at most one, flagged as `likely-error`.
+   - One version is a normal result, not a failure: if reliable sources agree, write a file with one version
+     and say in the recommendation which sources you checked. Never invent or reconstruct a variant to have
+     more than one.
 
 3. **Clean the text.** One line of verse per line; a blank line between stanzas. Remove anything that isn't
    the poem: line numbers (often every 5 or 10 lines), page numbers and running heads, footnote markers,
