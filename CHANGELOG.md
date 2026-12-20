@@ -6,6 +6,16 @@ Versions are numbered *major.minor.patch*: the middle number goes up for new fea
 and small changes. The version is shown at the bottom of the poem list. (Versions before 0.6.1 were numbered
 afterwards; those deploys showed a date and commit instead.)
 
+## 0.22.1 — 2026-12-20
+
+- **More example prompts for gathering versions.** The examples for asking an AI to gather versions of a poem
+  now cover more than poems with rival texts, like Dante. A general prompt asks the AI to find out first
+  whether a poem has one text, one good text with copies that have typos, or real versions, and report what it
+  found. Other examples cover a poem with one text, checking a copy you typed, an author's revisions, old and
+  modern spelling, poems the poet never published, and traditional ballads.
+- The AI instructions now say that one version is a normal result, that copies of one text count as one
+  version, and never to make up a variant.
+
 ## 0.22.0 — 2026-12-16
 
 - **Epigraphs before line 1.** A poem's first line number can be below 1, so an epigraph keeps the poem's

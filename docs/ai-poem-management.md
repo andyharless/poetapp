@@ -138,8 +138,10 @@ gap); flags on the base with a `suggest` can be applied directly; the review ste
   and the checker warns about any characters from it left in a file.
 - **Where files go.** `work/` in the repo is git-ignored and is the default place for versions files and
   edited backups.
-- **Example prompt.** `skills/poem-versions/example-prompt.md`, an example to adapt rather than a template.
-  It gives the target section length, not a number of sections; the AI chooses the number.
+- **Example prompts.** `skills/poem-versions/example-prompt.md`, examples to adapt rather than templates:
+  one for when the owner doesn't know how many versions a poem has, and one for each kind (one text, one text
+  with bad copies, the owner's own copy, rival texts, revisions, old spelling, manuscripts, ballads). The
+  Dante one gives the target section length, not a number of sections; the AI chooses the number.
 - **Splitting.** The review step has **Sections start at lines**, prefilled from the file's `sections` mapped
   onto the chosen text, and adds one poem per section titled "Title, lines a-b". Provenance records the
   section's lines, and its page numbers lines from there.

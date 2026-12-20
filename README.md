@@ -122,7 +122,8 @@ npm run check-backup -- edited.json original.json
 Printed texts of a poem often differ, and for memorization one wrong word matters. An AI assistant with web
 access can collect several versions with their sources and say which to choose, following
 [skills/poem-versions/SKILL.md](skills/poem-versions/SKILL.md);
-[example-prompt.md](skills/poem-versions/example-prompt.md) shows how to ask. Keep the files it writes in
+[example-prompt.md](skills/poem-versions/example-prompt.md) shows how to ask, for poems with one text, one text
+and some bad copies, or several real versions, and for when you don't know which. Keep the files it writes in
 `work/`, which git ignores. It writes a versions file
 ([docs/versions-format.md](docs/versions-format.md)), which you can check with
 `npm run check-versions -- work/kubla-khan.versions.json`. Then, in Rhapsode, tap **Add poem** and choose it under
